@@ -207,6 +207,12 @@ public:
         return ScalarBoundingBox3f();
     }
 
+    EmitterBounds bounds() const override {
+        return { ScalarBoundingBox3f(), ScalarVector3f(0.f, 0.f, 1.f),
+                 dr::Pi<ScalarFloat>, 0.5f * dr::Pi<ScalarFloat>,
+                 dr::Pi<ScalarFloat> * m_radiance->max() };
+    }
+
     std::string to_string() const override {
         std::ostringstream oss;
         oss << "ConstantBackgroundEmitter[" << std::endl

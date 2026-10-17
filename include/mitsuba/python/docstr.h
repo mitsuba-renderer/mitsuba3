@@ -3817,6 +3817,42 @@ static const char *__doc_mitsuba_EmbreeSceneState_scene = R"doc()doc";
 
 static const char *__doc_mitsuba_Emitter = R"doc()doc";
 
+static const char *__doc_mitsuba_EmitterBounds =
+R"doc(Summary of an emitter for emitter selection
+
+Emitter sampling data structures need information about the position,
+orientation and energy of emitters, which `Emitter.bounds()` provides in
+the form of this record. The orientation cone follows Conty and Kulla
+(2018).)doc";
+
+static const char *__doc_mitsuba_EmitterBounds_2 = R"doc()doc";
+
+static const char *__doc_mitsuba_EmitterBounds_axis = R"doc(Axis of the orientation cone)doc";
+
+static const char *__doc_mitsuba_EmitterBounds_bbox =
+R"doc(World-space bounding box of the emitting geometry (empty for infinite
+emitters))doc";
+
+static const char *__doc_mitsuba_EmitterBounds_energy =
+R"doc(Estimate of the radiant intensity (power per steradian) that the
+emitter radiates into the directions of its cone
+
+For an area emitter, this is the radiance times the surface area. For
+a point or spot emitter, it is the intensity. Infinite emitters instead
+specify an estimate of the irradiance on an unoccluded surface with
+the most favorable orientation.)doc";
+
+static const char *__doc_mitsuba_EmitterBounds_theta_e =
+R"doc(Angular spread of the emission around each normal, in radians
+
+Point emitters specify :math:`\pi/2` and spot emitters their cutoff
+angle.)doc";
+
+static const char *__doc_mitsuba_EmitterBounds_theta_o =
+R"doc(Bound on the angle between any emitter normal and ``axis``, in radians
+
+Point emitters specify :math:`\pi` and spot emitters :math:`0`.)doc";
+
 static const char *__doc_mitsuba_Emitter_2 = R"doc()doc";
 
 static const char *__doc_mitsuba_Emitter_3 = R"doc()doc";
@@ -3855,6 +3891,13 @@ the shape through ``Shape::eval_parameterization()``, which meshes must
 prepare for)doc";
 
 static const char *__doc_mitsuba_Emitter_Emitter = R"doc(This is both a class and the base of various Mitsuba plugins)doc";
+
+static const char *__doc_mitsuba_Emitter_bounds =
+R"doc(Return a summary of the position, orientation and energy of the emitter
+
+The summary assumes a constant ``to_world`` transformation and does
+not include `sampling_weight()`. The default implementation raises an
+exception. See `EmitterBounds`.)doc";
 
 static const char *__doc_mitsuba_Emitter_class_name = R"doc()doc";
 
@@ -10871,6 +10914,16 @@ static const char *__doc_mitsuba_ShapeVisibility_Secondary = R"doc(Hidden from p
 static const char *__doc_mitsuba_Shape_Shape = R"doc()doc";
 
 static const char *__doc_mitsuba_Shape_Shape_2 = R"doc()doc";
+
+static const char *__doc_mitsuba_Shape_normal_cone =
+R"doc(Bound on the surface normals of the shape
+
+Returns a world-space axis and an angle in radians such that every
+surface normal of the shape lies within that angle of the axis.
+Emitter sampling data structures use this to bound the emission of
+area emitters (see `EmitterBounds`). The default implementation
+returns the full sphere. Meshes, disks and rectangles return a tighter
+bound.)doc";
 
 static const char *__doc_mitsuba_Shape_to_world_anim =
 R"doc(Return the animated object-to-world transformation, or ``nullptr`` if
