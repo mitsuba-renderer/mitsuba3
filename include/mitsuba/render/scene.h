@@ -463,7 +463,9 @@ public:
      *         the returned weight includes their transmittance (see `ray_test_tr()`).
      *
      *     two_sided: Whether the reference point can receive light from both
-     *         sides of ``ref.n``.
+     *         sides of ``ref.n``. Pass ``True`` for transmissive surfaces, and
+     *         for opaque surfaces seen from the back (e.g., when using the
+     *         ``twosided`` BSDF adapter).
      *
      * Returns:
      *     A tuple ``(ds, spec)`` where

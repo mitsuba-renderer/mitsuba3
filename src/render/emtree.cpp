@@ -699,7 +699,8 @@ MI_VARIANT template <bool Replay>
 typename EmitterTree<Float, Spectrum>::UInt32 EmitterTree<Float, Spectrum>::descend(
     const Point3f &p, const Normal3f &n, const Mask &two_sided, Float &value,
     std::conditional_t<Replay, UInt32, Float> &aux, const Mask &active) const {
-    constexpr uint32_t Arity = detail::EmitterTreeArity;
+    // MSVC requires static storage to use this in the lambda without a capture
+    static constexpr uint32_t Arity = detail::EmitterTreeArity;
 
     struct LoopState {
         /// ``child`` field of the current node
