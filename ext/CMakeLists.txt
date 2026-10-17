@@ -4,10 +4,11 @@
 
 get_directory_property(MI_EXT_COMPILE_OPTIONS        COMPILE_OPTIONS)
 get_directory_property(MI_EXT_COMPILE_OPTIONS_NOWARN COMPILE_OPTIONS)
-list(REMOVE_ITEM MI_EXT_COMPILE_OPTIONS_NOWARN -Wall -Wextra /W4)
+list(REMOVE_ITEM MI_EXT_COMPILE_OPTIONS_NOWARN
+  -Wall -Wextra /W4 "$<$<COMPILE_LANGUAGE:CXX>:/W4>")
 
-# MSVC carries its warning level in ``CMAKE_CXX_FLAGS`` rather than in the
-# directory property. Strip it there as well, otherwise dependencies that lower
+# Depending on CMake policy CMP0092, the MSVC warning level can also be part of
+# ``CMAKE_CXX_FLAGS``. Strip it there as well, otherwise dependencies that lower
 # the level on their own targets produce a D9025 warning for every file.
 set(MI_EXT_CXX_FLAGS        "${CMAKE_CXX_FLAGS}")
 set(MI_EXT_CXX_FLAGS_NOWARN "${CMAKE_CXX_FLAGS}")
