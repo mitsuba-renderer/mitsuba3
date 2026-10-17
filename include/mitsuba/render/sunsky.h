@@ -490,6 +490,12 @@ public:
         return ScalarBoundingBox3f();
     }
 
+    EmitterBounds bounds() const override {
+        return { ScalarBoundingBox3f(), ScalarVector3f(0.f, 0.f, 1.f),
+                 dr::Pi<ScalarFloat>, 0.5f * dr::Pi<ScalarFloat>,
+                 m_irradiance_estimate };
+    }
+
 protected:
 
     /**
@@ -1269,6 +1275,9 @@ protected:
     Float m_turbidity;
     ScalarFloat m_sky_scale;
     ScalarFloat m_sun_scale;
+
+    /// Luminance of the sky and sun irradiance, set by the subclasses
+    ScalarFloat m_irradiance_estimate = 0.f;
 
     ref<Texture> m_albedo_tex;
     FloatStorage m_albedo;
