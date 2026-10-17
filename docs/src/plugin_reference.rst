@@ -118,14 +118,19 @@ The Scene object exposes scene-wide attributes.
 mode. Enabling this flag makes Embree use slightly slower but more robust ray
 intersection computations. Embree's default "fast" mode can miss ray
 intersections when a ray perfectly hits the edge between two adjacent triangles.
-Enabling the robust intersection mode fixes that in most cases. Note that Embree
-cannot guarantee that all intersections are reported for rays that exactly hit a
-vertex, which is a known limitation.
+Enabling the robust intersection mode fixes that in most cases.
 
 **Light portals:** Scenes with :ref:`portal <emitter-portal>` emitters let the
 :ref:`constant <emitter-constant>` and :ref:`envmap <emitter-envmap>` emitters
 sample directions through the portals. The :monosp:`portal_weight` parameter
 sets the probability of this strategy relative to the emitter's own one.
+
+**Emitter selection:** By default, Mitsuba uses an emitter tree
+:cite:`Conty2018Importance` to importance sample emitters with a finite extent.
+This yields samples that are approximately proportional to the emitters'
+contribution to the current shading point. Set :monosp:`emitter_tree` to
+|false| to disable the emitter tree and sample each emitter proportional to a
+fixed :monosp:`sampling_weight`.
 
 **Thread reordering:** Ray intersection methods on the scene can take a
 `reorder` argument to specifiy whether or not threads should be shuffled into
@@ -151,6 +156,10 @@ has no effect in scalar or LLVM variants.
    - :paramtype:`float`
    - Probability of sampling directions through the scene's light portals
      rather than with the environment emitter's own strategy (Default: 0.5).
+ * - emitter_tree
+   - :paramtype:`bool`
+   - Whether direct illumination sampling selects emitters with an emitter tree
+     rather than proportionally to their sampling weight (Default: |true|).
 
 When creating a scene, the scene-wide attributes can be specified as follows:
 
