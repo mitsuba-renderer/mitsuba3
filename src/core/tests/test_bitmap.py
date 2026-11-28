@@ -467,3 +467,12 @@ def test_write_async(variant_scalar_rgb, tmpdir, np_rng):
     b2 = mi.Bitmap(tmp_file)
     os.remove(tmp_file)
     assert np.allclose(np.array(b2), ref)
+
+
+@pytest.mark.parametrize('length', [0, 5, 17])
+def test_read_short_corrupt_file(variant_scalar_rgb, tmpdir, length):
+    tmp_file = os.path.join(str(tmpdir), 'corrupt.bin')
+    with open(tmp_file, 'wb') as f:
+        f.write(bytes([0x13, 0x37, 0xAB, 0xCD] * 5)[:length])
+    with pytest.raises(RuntimeError, match='Unknown file format'):
+        mi.Bitmap(tmp_file)
