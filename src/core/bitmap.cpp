@@ -757,9 +757,10 @@ Bitmap::FileFormat Bitmap::detect_file_format(Stream *stream) {
     FileFormat format = FileFormat::Unknown;
 
     // Try to automatically detect the file format
-    size_t pos = stream->tell();
-    uint8_t start[8];
-    stream->read(start, 8);
+    size_t pos = stream->tell(), size = stream->size(),
+           remaining = pos < size ? size - pos : 0;
+    uint8_t start[8] = { };
+    stream->read(start, std::min<size_t>(8, remaining));
 
     if (start[0] == 'B' && start[1] == 'M') {
         format = FileFormat::BMP;
@@ -775,10 +776,10 @@ Bitmap::FileFormat Bitmap::detect_file_format(Stream *stream) {
         format = FileFormat::PNG;
     } else if (Imf::isImfMagic((const char *) start)) {
         format = FileFormat::OpenEXR;
-    } else {
+    } else if (remaining >= 18) {
         // Check for a TGAv2 file
         char footer[18];
-        stream->seek(stream->size() - 18);
+        stream->seek(size - 18);
         stream->read(footer, 18);
         if (footer[17] == 0 && strncmp(footer, "TRUEVISION-XFILE.", 17) == 0)
             format = FileFormat::TGA;
