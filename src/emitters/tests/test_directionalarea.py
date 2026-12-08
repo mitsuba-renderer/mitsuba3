@@ -115,3 +115,42 @@ def test04_sample_direction(variants_vec_spectral, spectrum_key):
     assert dr.allclose(ds.d, 0)
     assert dr.allclose(ds.time, 0)
     assert dr.allclose(res, 0)
+
+
+@fresolver_append_path
+def test05_sample_ray_after_shape_resize(variants_all_rgb):
+    # Resizing an analytic shape (`to_world`) or a mesh (`positions`)
+    # in place must update the emitted flux weight returned by `sample_ray()`.
+    rect = mi.load_dict({
+        "type": "rectangle",
+        "emitter": {
+            "type": "directionalarea",
+            "radiance": {"type": "rgb", "value": [1.0, 2.0, 3.0]},
+        },
+    })
+    _, weight_before = rect.emitter().sample_ray(0.0, 0.5, [0.5, 0.5], [0.5, 0.5])
+    assert dr.allclose(mi.unpolarized_spectrum(weight_before), [4.0, 8.0, 12.0])
+
+    params = mi.traverse(rect)
+    params["to_world"] = mi.ScalarTransform4f().scale([2.0, 3.0, 1.0])
+    params.update()
+
+    _, weight_after = rect.emitter().sample_ray(0.0, 0.5, [0.5, 0.5], [0.5, 0.5])
+    assert dr.allclose(mi.unpolarized_spectrum(weight_after), [24.0, 48.0, 72.0])
+
+    # Verify mesh vertex updates as well (lazy area PMF recomputation).
+    mesh = mi.load_dict({
+        "type": "ply",
+        "filename": "resources/data/tests/ply/triangle.ply",
+        "emitter": {
+            "type": "directionalarea",
+            "radiance": {"type": "rgb", "value": [1.0, 1.0, 1.0]},
+        },
+    })
+    mesh_area_before = mesh.surface_area()
+    mesh_params = mi.traverse(mesh)
+    mesh_params["positions"] = mesh_params["positions"] * 2.0
+    mesh_params.update()
+
+    _, mesh_weight = mesh.emitter().sample_ray(0.0, 0.5, [0.5, 0.5], [0.5, 0.5])
+    assert dr.allclose(mi.unpolarized_spectrum(mesh_weight), mesh_area_before * 4.0)
