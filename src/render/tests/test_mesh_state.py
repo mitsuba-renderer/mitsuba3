@@ -329,3 +329,26 @@ def test09_transform(variants_all_rgb):
     assert np.allclose(np.array(m.tangents()), t_before, atol=1e-5)
     dr.assert_allclose(m.bbox().min, [1, 2, 3])
     dr.assert_allclose(m.bbox().max, [2, 4, 3])
+
+
+def test10_reduce_bbox_single_kernel(variants_all_ad_rgb):
+    """Updating a grad-enabled mesh updates bbox accurately without flushing
+    six separate min/max reduction kernels."""
+    m = make_quad()
+    p = mi.traverse(m)
+    dr.enable_grad(p['positions'])
+    # Warm up update kernels
+    p['positions'] = mi.TensorXf(np.float32([[1, 2, 3], [4, 2, 3], [4, 6, 3], [1, 6, 5]]))
+    dr.enable_grad(p['positions'])
+    p.update()
+
+    with dr.kernel_history() as hist:
+        p['positions'] = mi.TensorXf(np.float32([[-2, 1, 0], [3, 1, 0], [3, 5, 0], [-2, 5, 7]]))
+        dr.enable_grad(p['positions'])
+        p.update()
+
+    dr.assert_allclose(m.bbox().min, [-2, 1, 0])
+    dr.assert_allclose(m.bbox().max, [3, 5, 7])
+    # With unified Min(lo, -hi), total JIT kernels per update drops by 5 vs 6 separate min/max
+    n_jit = sum(1 for k in hist if k.type == dr.KernelType.JIT)
+    assert n_jit <= 10
