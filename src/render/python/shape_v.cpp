@@ -34,7 +34,6 @@ MI_PY_EXPORT(SilhouetteSample) {
         .def_rw("discontinuity_type", &SilhouetteSample3f::discontinuity_type, D(SilhouetteSample, discontinuity_type))
         .def_rw("d",                  &SilhouetteSample3f::d,                  D(SilhouetteSample, d))
         .def_rw("silhouette_d",       &SilhouetteSample3f::silhouette_d,       D(SilhouetteSample, silhouette_d))
-        .def_rw("prim_index",         &SilhouetteSample3f::prim_index,         D(SilhouetteSample, prim_index))
         .def_rw("scene_index",        &SilhouetteSample3f::scene_index,        D(SilhouetteSample, scene_index))
         .def_rw("flags",              &SilhouetteSample3f::flags,              D(SilhouetteSample, flags))
         .def_rw("projection_index",   &SilhouetteSample3f::projection_index,   D(SilhouetteSample, projection_index))

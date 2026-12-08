@@ -8197,6 +8197,8 @@ normal while ``n`` holds the shading normal.)doc";
 
 static const char *__doc_mitsuba_PositionSample_pdf = R"doc(Probability density at the sample)doc";
 
+static const char *__doc_mitsuba_PositionSample_prim_index = R"doc(Primitive index, e.g. the triangle ID (if applicable))doc";
+
 static const char *__doc_mitsuba_PositionSample_time = R"doc(Associated time value)doc";
 
 static const char *__doc_mitsuba_PositionSample_uv =
@@ -11474,8 +11476,6 @@ self-intersections.)doc";
 static const char *__doc_mitsuba_SilhouetteSample_operator_assign = R"doc()doc";
 
 static const char *__doc_mitsuba_SilhouetteSample_operator_assign_2 = R"doc()doc";
-
-static const char *__doc_mitsuba_SilhouetteSample_prim_index = R"doc(Primitive index, e.g. the triangle ID (if applicable))doc";
 
 static const char *__doc_mitsuba_SilhouetteSample_projection_index =
 R"doc(Projection index indicator
