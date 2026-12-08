@@ -86,7 +86,7 @@ struct SilhouetteSample : public PositionSample<Float_, Spectrum_> {
     using Float    = Float_;
     using Spectrum = Spectrum_;
 
-    MI_IMPORT_BASE(PositionSample, p, n, p_err, uv, time, pdf, delta)
+    MI_IMPORT_BASE(PositionSample, p, n, p_err, uv, time, pdf, delta, prim_index)
 
     MI_IMPORT_RENDER_BASIC_TYPES()
     MI_IMPORT_OBJECT_TYPES()
@@ -105,9 +105,6 @@ struct SilhouetteSample : public PositionSample<Float_, Spectrum_> {
 
     /// Direction of the silhouette curve at the boundary point
     Vector3f silhouette_d;
-
-    /// Primitive index, e.g. the triangle ID (if applicable)
-    UInt32 prim_index;
 
     /// Index of the shape in the scene (if applicable)
     UInt32 scene_index;
@@ -155,7 +152,7 @@ struct SilhouetteSample : public PositionSample<Float_, Spectrum_> {
     /// Partially initialize a boundary segment from a position sample
     SilhouetteSample(const PositionSample<Float, Spectrum> &ps)
         : Base(ps), discontinuity_type((uint32_t) DiscontinuityFlags::Empty),
-          d(0), silhouette_d(0), prim_index(0), scene_index(0), flags(0),
+          d(0), silhouette_d(0), scene_index(0), flags(0),
           projection_index(0), shape(nullptr), foreshortening(0), offset(0) {}
 
     /// Is the current boundary segment valid?

@@ -1647,10 +1647,11 @@ Mesh<Float, Spectrum>::sample_position(Float time, const Point2f &sample_, Mask 
     Point2f b = warp::square_to_uniform_triangle(sample);
 
     PositionSample3f ps;
-    ps.p     = dr::fmadd(e0, b.x(), dr::fmadd(e1, b.y(), p0));
-    ps.time  = time;
-    ps.pdf   = m_area_pmf.normalization();
-    ps.delta = false;
+    ps.p          = dr::fmadd(e0, b.x(), dr::fmadd(e1, b.y(), p0));
+    ps.time       = time;
+    ps.pdf        = m_area_pmf.normalization();
+    ps.delta      = false;
+    ps.prim_index = face_idx;
 
     if (has_texcoords()) {
         Point2f uv0 = vertex_texcoord(fi[0], active),
