@@ -29,6 +29,11 @@ extern MI_EXPORT_LIB std::pair<MetalAccelData *, uint32_t>
 build_metal_accel(const SceneIR &sd, const std::vector<uint32_t> &user_ids,
                   bool compact);
 
+/// In-place BVH refit of a refittable MetalAccelData; returns 0 to fall back to rebuild.
+extern MI_EXPORT_LIB uint32_t
+refit_metal_accel(MetalAccelData *accel, uint32_t old_scene_index,
+                  const SceneIR &sd, const std::vector<uint32_t> &user_ids);
+
 /// Release a scene built with `build_metal_accel()`: drop the JIT variable
 /// reference and free the Metal objects (deferred until no kernel/recording
 /// references it).

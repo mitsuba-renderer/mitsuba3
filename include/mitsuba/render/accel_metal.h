@@ -61,6 +61,8 @@ struct MetalAccel {
     /// Layout of ``geom_shape_table``: (shape id, instance index) pairs when
     /// true, plain shape ids otherwise
     bool has_instances = false;
+    /// Host mirror of geom_shape_table for refit eligibility checks
+    std::vector<uint32_t> geom_table_host;
 
 private:
     /// Trace ``ray``, writing eight result variable indices to ``out``. With

@@ -66,6 +66,7 @@ void MetalAccel<Float, Spectrum>::init(Scene<Float, Spectrum> *scene,
     using UInt32 = dr::uint32_array_t<Float>;
     geom_shape_table =
         dr::load<DynamicBuffer<UInt32>>(table.data(), table.size());
+    geom_table_host = std::move(table);
 
     std::tie(accel, scene_index) =
         build_metal_accel(sd, user_ids, scene->compact_accel());
@@ -76,12 +77,37 @@ void MetalAccel<Float, Spectrum>::init(Scene<Float, Spectrum> *scene,
 template <typename Float, typename Spectrum>
 void MetalAccel<Float, Spectrum>::rebuild(
     Scene<Float, Spectrum> *scene) {
-    // Build-and-swap: a geometry edit drops the previous scene and registers a
-    // fresh one. Frozen functions follow the traversed handle on the next
-    // replay, so no in-place scene mutation is needed.
+    SceneIR sd = SceneIRBuilder<Float, Spectrum>::build(scene);
+    if (sd.instances.empty()) {
+        release();
+        return;
+    }
+
+    bool inst_flag = false;
+    for (const InstanceEntry &inst : sd.instances)
+        inst_flag |= inst.instance_index != 0;
+
+    std::vector<uint32_t> user_ids, table;
+    build_recovery_table_data(sd, inst_flag, user_ids, table);
+
+    if (accel && scene_index && inst_flag == has_instances &&
+        table == geom_table_host) {
+        if (uint32_t new_idx = refit_metal_accel(accel, scene_index, sd, user_ids)) {
+            uint32_t old_idx = scene_index;
+            scene_index = new_idx;
+            accel_handle = UInt64::steal(jit_metal_scene_owner_handle(scene_index));
+            jit_var_dec_ref(old_idx);
+            return;
+        }
+    }
+
     release();
-    Properties props;
-    init(scene, props);
+    has_instances = inst_flag;
+    using UInt32 = dr::uint32_array_t<Float>;
+    geom_shape_table = dr::load<DynamicBuffer<UInt32>>(table.data(), table.size());
+    geom_table_host = std::move(table);
+    std::tie(accel, scene_index) = build_metal_accel(sd, user_ids, scene->compact_accel());
+    accel_handle = UInt64::steal(jit_metal_scene_owner_handle(scene_index));
 }
 
 template <typename Float, typename Spectrum>
@@ -89,6 +115,7 @@ void MetalAccel<Float, Spectrum>::release() {
     if (!accel && scene_index == 0)
         return; // Empty scene or already released
     accel_handle = 0;
+    geom_table_host.clear();
     release_metal_accel(accel, scene_index);
     accel = nullptr;
     scene_index = 0;

@@ -293,3 +293,34 @@ def test11_packed_container(variants_all_rgb, tmp_path):
         'short': (points[:1], np.array([0, 1], dtype=np.uint32))})
     with pytest.raises(RuntimeError, match='at least 2 control points'):
         mi.load_dict({'type': 'linearcurve', 'filename': filename})
+
+
+def test12_segment_indices_mark_dirty(variants_vec_rgb, tmp_path):
+    """Updating linearcurve.segment_indices via params.update() must mark the
+    shape dirty and rebuild the acceleration structure."""
+    curve_file = tmp_path / "two_segs.txt"
+    curve_file.write_text(
+        "-1.0 0.0 0.0 0.25\n1.0 0.0 0.0 0.25\n\n"
+        "-1.0 2.0 0.0 0.25\n1.0 2.0 0.0 0.25\n"
+    )
+    scene = mi.load_dict({
+        'type': 'scene',
+        'curve': {
+            'type': 'linearcurve',
+            'filename': str(curve_file),
+        },
+    })
+    p = mi.traverse(scene)
+    p['curve.segment_indices'] = mi.UInt32([0])
+    p.update()
+    ray_low = mi.Ray3f(mi.Point3f(0.0, 0.0, 3.0), mi.Vector3f(0.0, 0.0, -1.0))
+    ray_high = mi.Ray3f(mi.Point3f(0.0, 2.0, 3.0), mi.Vector3f(0.0, 0.0, -1.0))
+
+    assert bool(scene.ray_test(ray_low)[0])
+    assert not bool(scene.ray_test(ray_high)[0])
+
+    p['curve.segment_indices'] = mi.UInt32([2])
+    p.update()
+
+    assert not bool(scene.ray_test(ray_low)[0])
+    assert bool(scene.ray_test(ray_high)[0])
