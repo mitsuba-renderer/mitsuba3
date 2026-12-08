@@ -1606,6 +1606,37 @@ def test05_postprocess(variants_all_ad_rgb, integrator_name):
 #                      Generate reference images
 # -------------------------------------------------------------------
 
+def test06_rb_split_primal_replay_grad(variants_all_ad_rgb_unpolarized):
+    """Verify RBIntegrator (prb) backward gradients agree with prb_basic,
+    covering the split primal/replay evaluation path on CUDA."""
+    def make_scene(integ_type):
+        return mi.load_dict({
+            'type': 'scene',
+            'integrator': {'type': integ_type, 'max_depth': 4},
+            'sensor': {
+                'type': 'perspective',
+                'to_world': mi.ScalarTransform4f().look_at([0, 0, 3], [0, 0, 0], [0, 1, 0]),
+                'film': {'type': 'hdrfilm', 'width': 16, 'height': 16, 'rfilter': {'type': 'box'}},
+            },
+            'emitter': {'type': 'constant', 'radiance': {'type': 'rgb', 'value': 1.0}},
+            'sphere': {'type': 'sphere', 'bsdf': {'type': 'diffuse', 'reflectance': {'type': 'rgb', 'value': 0.4}}},
+        })
+
+    grads = {}
+    for integ in ('prb', 'prb_basic'):
+        sc = make_scene(integ)
+        p = mi.traverse(sc)
+        key = 'sphere.bsdf.reflectance.value'
+        dr.enable_grad(p[key])
+        p.update()
+        img = mi.render(sc, p, spp=64, seed=0)
+        dr.backward(dr.mean(img))
+        grads[integ] = float(dr.mean(dr.grad(p[key])).array[0])
+
+    assert grads['prb'] > 0.0
+    assert dr.allclose(grads['prb'], grads['prb_basic'], rtol=5e-2)
+
+
 if __name__ == "__main__":
     """
     Generate reference primal/forward images for all configs.
