@@ -55,8 +55,7 @@ Similar to an area light, but emitting only in the normal direction.
 template <typename Float, typename Spectrum>
 class DirectionalArea final : public Emitter<Float, Spectrum> {
 public:
-    MI_IMPORT_BASE(Emitter, set_shape, m_flags, m_shape, m_medium,
-                    m_needs_sample_3)
+    MI_IMPORT_BASE(Emitter, m_flags, m_shape, m_medium, m_needs_sample_3)
     MI_IMPORT_TYPES(Scene, Shape, Mesh, Texture)
 
     DirectionalArea(const Properties &props) : Base(props) {
@@ -78,27 +77,12 @@ public:
         cb->put("radiance", m_radiance, ParamFlags::Differentiable);
     }
 
-    void set_shape(Shape *shape) override {
-        Base::set_shape(shape);
-        m_area = m_shape->surface_area();
-        dr::make_opaque(m_area);
-    }
-
     std::pair<Ray3f, Spectrum> sample_ray(Float time, Float wavelength_sample,
                                           const Point2f &sample2,
                                           const Point2f & /*sample3*/,
                                           Mask active) const override {
-        if constexpr (drjit::is_jit_v<Float>) {
-            if (!m_shape)
-                return { dr::zeros<Ray3f>(), 0.f };
-        } else {
-            Assert(m_shape,
-                   "Cannot sample from a directionalarea emitter without an "
-                   "associated Shape.");
-        }
-
         // 1. Sample spatial component
-        PositionSample3f ps = m_shape->sample_position(time, sample2);
+        auto [ps, pos_weight] = sample_position(time, sample2, active);
 
         // 2. Directional component is the normal vector at that position.
         const Vector3f d = ps.n;
@@ -109,7 +93,7 @@ public:
         si.time = time;
         si.wavelengths = wavelength;
 
-        return { si.spawn_ray(d), m_area * wav_weight };
+        return { si.spawn_ray(d), pos_weight * wav_weight };
     }
 
     /**
@@ -146,7 +130,7 @@ public:
         }
 
         PositionSample3f ps = m_shape->sample_position(time, sample, active);
-        Float weight        = dr::select(ps.pdf > 0.f, dr::rcp(ps.pdf), 0.f);
+        Float weight        = dr::select(active && ps.pdf > 0.f, dr::rcp(ps.pdf), Float(0.f));
         return { ps, weight };
     }
 
@@ -189,9 +173,8 @@ public:
     MI_DECLARE_CLASS(DirectionalArea)
 private:
     ref<Texture> m_radiance;
-    Float m_area = 0.f;
 
-    MI_TRAVERSE_CB(Base, m_radiance, m_area)
+    MI_TRAVERSE_CB(Base, m_radiance)
 };
 
 MI_EXPORT_PLUGIN(DirectionalArea)
