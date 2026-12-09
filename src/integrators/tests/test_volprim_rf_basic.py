@@ -229,3 +229,51 @@ def test03_render_depth(variants_all_rgb_unpolarized, regression_test_options, s
     )
 
     assert test.run()
+
+
+def test04_ellipsoids_ad_and_adaptive_extent_update(variants_all_ad_rgb_unpolarized):
+    """Verify ellipsoids precomputed intersection transforms preserve AD
+    gradients on data/opacities and refresh when opacities change under
+    extent_adaptive_clamping=True."""
+    import numpy as np
+
+    rng = np.random.default_rng(7)
+    n = 256
+    q = rng.normal(0, 1, (n, 4)).astype(np.float32)
+    q /= np.linalg.norm(q, axis=-1, keepdims=True)
+    scene = mi.load_dict({
+        'type': 'scene',
+        'integrator': {'type': 'volprim_rf_basic', 'max_depth': 16},
+        'sensor': {
+            'type': 'perspective',
+            'to_world': mi.ScalarTransform4f().look_at([0, 0, 3.2], [0, 0, 0], [0, 1, 0]),
+            'fov': 45,
+            'film': {'type': 'hdrfilm', 'width': 32, 'height': 32,
+                     'rfilter': {'type': 'box'}, 'pixel_format': 'rgb'},
+        },
+        'ellipsoids': {
+            'type': 'ellipsoids',
+            'extent_adaptive_clamping': True,
+            'centers': mi.TensorXf(rng.uniform(-1, 1, (n, 3)).astype(np.float32)),
+            'scales': mi.TensorXf(rng.uniform(0.06, 0.14, (n, 3)).astype(np.float32)),
+            'quaternions': mi.TensorXf(q),
+            'opacities': mi.TensorXf(rng.uniform(0.2, 0.8, (n, 1)).astype(np.float32)),
+            'sh_coeffs': mi.TensorXf(rng.uniform(-0.3, 0.3, (n, 3)).astype(np.float32)),
+        },
+    })
+
+    p = mi.traverse(scene)
+    dr.enable_grad(p['ellipsoids.data'])
+    dr.enable_grad(p['ellipsoids.opacities'])
+    p.update()
+    img = mi.render(scene, p, spp=1, seed=0)
+    dr.backward(dr.mean(img))
+    assert float(dr.sum(dr.abs(dr.grad(p['ellipsoids.data']))).array[0]) > 0.0
+    assert float(dr.sum(dr.abs(dr.grad(p['ellipsoids.opacities']))).array[0]) > 0.0
+
+    # Updating only opacities under adaptive clamping must refresh extents & intersections
+    img1 = np.array(mi.render(scene, spp=1, seed=0))
+    p['ellipsoids.opacities'] = mi.Float(np.full(n, 0.02, dtype=np.float32))
+    p.update()
+    img2 = np.array(mi.render(scene, spp=1, seed=0))
+    assert float(np.abs(img1 - img2).max()) > 0.05
