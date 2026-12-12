@@ -448,6 +448,8 @@ struct OptixDenoiserLayer {
 //             Commonly used OptiX functions
 // =====================================================
 
+NAMESPACE_BEGIN(mitsuba)
+
 #if defined(OPTIX_API_IMPL)
 #  define D(name, ...) OptixResult (*name)(__VA_ARGS__) = nullptr;
 #else
@@ -492,7 +494,6 @@ D(optixConvertPointerToTraversableHandle, OptixDeviceContext, CUdeviceptr,
 
 #undef D
 
-NAMESPACE_BEGIN(mitsuba)
 extern MI_EXPORT_LIB void optix_initialize();
 
 /**
