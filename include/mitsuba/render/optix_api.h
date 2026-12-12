@@ -453,7 +453,7 @@ NAMESPACE_BEGIN(mitsuba)
 #if defined(OPTIX_API_IMPL)
 #  define D(name, ...) OptixResult (*name)(__VA_ARGS__) = nullptr;
 #else
-#  define D(name, ...) extern MI_EXPORT_LIB OptixResult (*name)(__VA_ARGS__)
+#  define D(name, ...) extern OptixResult (*name)(__VA_ARGS__)
 #endif
 
 D(optixAccelComputeMemoryUsage, OptixDeviceContext,
