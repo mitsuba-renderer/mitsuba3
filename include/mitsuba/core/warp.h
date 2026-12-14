@@ -80,7 +80,7 @@ MI_INLINE Point<Value, 2> square_to_uniform_disk_concentric(const Point<Value, 2
     Value r  = dr::select(quadrant_1_or_3, y, x),
           rp = dr::select(quadrant_1_or_3, x, y);
 
-    Value phi = 0.25f * dr::Pi<Value> * rp / r;
+    Value phi = 0.25f * dr::Pi<Value> * rp / dr::select(is_zero, 1.f, r);
     dr::masked(phi, quadrant_1_or_3) = 0.5f * dr::Pi<Value> - phi;
     dr::masked(phi, is_zero) = 0.f;
 
@@ -137,10 +137,12 @@ square_to_uniform_square_concentric(const Point<Value, 2> &sample) {
     Value r  = dr::select(quadrant_1_or_3, y, x),
           rp = dr::select(quadrant_1_or_3, x, y);
 
-    Value phi = rp / r * 0.125f;
+    Mask is_zero = (x == 0.f) && (y == 0.f);
+    Value phi = rp / dr::select(is_zero, 1.f, r) * 0.125f;
     dr::masked(phi, quadrant_1_or_3) = 0.25f - phi;
     dr::masked(phi, r < 0.f) += 0.5f;
     dr::masked(phi, phi < 0.f) += 1.f;
+    dr::masked(phi, is_zero) = 0.f;
 
     return { phi, dr::square(r) };
 }

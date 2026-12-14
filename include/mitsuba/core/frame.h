@@ -72,8 +72,7 @@ template <typename Float_> struct Frame {
      * the `Frame3f` description)
      */
     static Float tan_theta(const Vector3f &v) {
-        Float temp = dr::fnmadd(v.z(), v.z(), 1.f);
-        return dr::safe_sqrt(temp) / v.z();
+        return sin_theta(v) / v.z();
     }
 
     /**
@@ -82,8 +81,7 @@ template <typename Float_> struct Frame {
      * the `Frame3f` description)
      */
     static Float tan_theta_2(const Vector3f &v) {
-        Float temp = dr::fnmadd(v.z(), v.z(), 1.f);
-        return dr::maximum(temp, 0.f) / dr::square(v.z());
+        return sin_theta_2(v) / dr::square(v.z());
     }
 
     /**
@@ -115,16 +113,13 @@ template <typename Float_> struct Frame {
      * of the azimuth in a reference spherical coordinate system (see the `Frame3f` description)
      */
     static std::pair<Float, Float> sincos_phi(const Vector3f &v) {
-        Float sin_theta_2 = Frame::sin_theta_2(v),
-              inv_sin_theta = dr::rsqrt(Frame::sin_theta_2(v));
-
-        Vector2f result = dr::head<2>(v) * inv_sin_theta;
-
-        result = dr::select(dr::abs(sin_theta_2) <= 4.f * dr::Epsilon<Float>,
-                            Vector2f(1.f, 0.f),
-                            dr::clip(result, -1.f, 1.f));
-
-        return { result.y(), result.x() };
+        Float m = dr::maximum(dr::abs(v.x()), dr::abs(v.y()));
+        auto pole = (m == 0.f);
+        Float m_safe = dr::select(pole, 1.f, m);
+        Vector2f q(v.x() / m_safe, v.y() / m_safe);
+        Float inv_norm = dr::rsqrt(dr::select(pole, 1.f, dr::fmadd(q.x(), q.x(), dr::square(q.y()))));
+        Vector2f result = dr::clip(q * inv_norm, -1.f, 1.f);
+        return { dr::select(pole, 0.f, result.y()), dr::select(pole, 1.f, result.x()) };
     }
 
     /**
