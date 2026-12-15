@@ -766,6 +766,7 @@ MI_VARIANT void Mesh<Float, Spectrum>::parameters_changed(const std::vector<std:
                   "requires writing 'normals' in the same batch.", m_filename);
 
         if (topology) {
+            ++m_topology_version;
             m_dedge = nullptr;
             // Derived from the pairing, so it cannot outlive it
             m_sil_dedge_pmf = DiscreteDistribution<Float>();
@@ -2783,6 +2784,7 @@ Mesh<Float, Spectrum>::describe(ShapeIR &g) const {
     g.kind = ShapeIR::Kind::Triangles;
     g.ctx = this;
     g.vertex_count = m_vertex_count;
+    g.topology_version = m_topology_version;
     g.face_count = m_face_count;
     g.vertex_ptr = m_packed_vertices.data();
     g.vertex_stride = MeshVertexStride * sizeof(InputFloat);

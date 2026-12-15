@@ -306,7 +306,10 @@ public:
     }
 
     void parameters_changed(const std::vector<std::string> &keys) override {
-        if (keys.empty() || string::contains(keys, "control_points")) {
+        bool topo = keys.empty() || string::contains(keys, "segment_indices");
+        if (topo)
+            ++m_topology_version;
+        if (topo || string::contains(keys, "control_points")) {
             recompute_bbox();
             mark_dirty();
         }
@@ -324,6 +327,7 @@ public:
         g.seg_count = (size_t) dr::width(m_indices);
         g.cp_ptr  = m_control_points.data();
         g.seg_ptr = m_indices.data();
+        g.topology_version = m_topology_version;
     }
 
     ScalarBoundingBox3f bbox() const override {
@@ -372,6 +376,7 @@ private:
     ScalarSize m_control_point_count = 0;
 
     mutable UInt32Storage m_indices;
+    uint64_t m_topology_version = 0;
     mutable FloatStorage m_control_points;
 
     MI_TRAVERSE_CB(Base, m_indices, m_control_points)
