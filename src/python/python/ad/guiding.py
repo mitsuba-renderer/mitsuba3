@@ -212,72 +212,86 @@ class OcSpaceDistr(BaseGuidingDistr):
                     offset = OcSpaceDistr.split_offset(i, j, k)
                     write_aabb(part_min, part_max, offset)
 
+    @staticmethod
+    def split_compact(
+            aabb_min: mi.Point3f,
+            aabb_max: mi.Point3f,
+            aabb_middle: mi.Point3f,
+    ):
+        """Split N AABBs into 8*N child AABBs in `parent + octant * N` order."""
+        n = dr.width(aabb_min)
+        n_op = dr.opaque(mi.UInt32, n)
+        c_idx = dr.arange(mi.UInt32, n * 8)
+        off = c_idx // n_op
+        p_idx = c_idx - off * n_op
+
+        p_min = dr.gather(mi.Point3f, aabb_min, p_idx)
+        p_max = dr.gather(mi.Point3f, aabb_max, p_idx)
+        p_mid = dr.gather(mi.Point3f, aabb_middle, p_idx)
+
+        bx = (off & 1) != 0
+        by = (off & 2) != 0
+        bz = (off & 4) != 0
+
+        child_min = mi.Point3f(
+            dr.select(bx, p_mid.x, p_min.x),
+            dr.select(by, p_mid.y, p_min.y),
+            dr.select(bz, p_mid.z, p_min.z),
+        )
+        child_max = mi.Point3f(
+            dr.select(bx, p_max.x, p_mid.x),
+            dr.select(by, p_max.y, p_mid.y),
+            dr.select(bz, p_max.z, p_mid.z),
+        )
+        return child_min, child_max
+
     def construct_octree(self, points, log=False):
-        """
-        Octree construction/partitioning for the given ``input`` points.
-        """
-
-        ###### OVERVIEW ######
-        # This method is made of 6 phases:
-        #    * Split non-leave nodes into 8
-        #    * Figure out indices of points/samples after the split
-        #    * Determine which of the split nodes are leaves
-        #    * Write leave nodes to special buffer
-        #    * Nodes that are still not leaves must be copied back to a buffer
-        #      for the next iterations
-        #    * Figure out indices of points/samples that are still not in leaves
-        #
-        # These phases are repeated until we only have leaves left.
-
-        # Holds the list of AABBs that needs to be split
-        # This is a flat buffer with the following structure:
-        # [
-        #  aabb_min_x[0], aabb_min_y[0], aabb_min_z[0],
-        #  aabb_max_x[0], aabb_max_y[0], aabb_max_z[0],
-        #  aabb_min_x[1], aabb_min_y[1], aabb_min_z[1],
-        #  aabb_max_x[1], aabb_max_y[1], aabb_max_z[1],
-        #  ...
-        #  aabb_min_x[N - 1], aabb_min_y[N - 1], aabb_min_z[N - 1],
-        #  aabb_max_x[N - 1], aabb_max_y[N - 1], aabb_max_z[N - 1],
-        # ]
-        aabb_buffer = dr.zeros(mi.Float, self.max_leaf_count * 6)
-
-        # Same as `aabb_buffer` but is filled for the next iteration
-        aabb_buffer_next = dr.zeros(mi.Float, self.max_leaf_count * 6)
-
-        leaves = dr.zeros(mi.Float, self.max_leaf_count * 6)
-        leaves_count = mi.UInt32(0)
-        dr.make_opaque(leaves_count)
-
-        # Magic value to mark invalidated points
+        """Octree construction/partitioning for the given `points`."""
         INVALID_IDX = mi.UInt32(0xffffffff)
-        points_idx = dr.full(mi.UInt32, dr.slice(INVALID_IDX), dr.width(points))
+
+        active_node_count = int(self.prepartition_x_slices)
+        if active_node_count <= 0:
+            raise RuntimeError(
+                "OcSpaceDistr: 'prepartition_x_slices' must be positive."
+            )
+        if self.max_depth <= 0:
+            raise RuntimeError(
+                "OcSpaceDistr: 'max_depth' must be positive."
+            )
+        if self.max_leaf_count < active_node_count * 8:
+            raise RuntimeError(
+                "OcSpaceDistr: 'max_leaf_count' must be at least "
+                "8 * prepartition_x_slices."
+            )
 
         #########################
         # Initialize root nodes #
         #########################
-        active_node_count = self.prepartition_x_slices
-
-        idx = dr.arange(mi.UInt32, active_node_count)
-        zero_vec = dr.zeros(mi.Vector3f, active_node_count)
-        one_vec = dr.ones(mi.Vector3f, active_node_count)
-        dr.scatter(aabb_buffer, zero_vec, idx * 2 + 0)
-        dr.scatter(aabb_buffer, one_vec,  idx * 2 + 1)
-
         x = dr.linspace(mi.Float, 0, 1, active_node_count + 1)
-        idx_x_min = dr.arange(mi.UInt32, active_node_count) # Skip 0
+        idx_x_min = dr.arange(mi.UInt32, active_node_count)
         idx_x_max = dr.arange(mi.UInt32, 1, active_node_count + 1)
 
-        dr.scatter(aabb_buffer, dr.gather(mi.Float, x, idx_x_min), idx * 6 + 0)
-        dr.scatter(aabb_buffer, dr.gather(mi.Float, x, idx_x_max), idx * 6 + 3)
+        aabb_min = mi.Point3f(
+            dr.gather(mi.Float, x, idx_x_min),
+            dr.zeros(mi.Float, active_node_count),
+            dr.zeros(mi.Float, active_node_count),
+        )
+        aabb_max = mi.Point3f(
+            dr.gather(mi.Float, x, idx_x_max),
+            dr.ones(mi.Float, active_node_count),
+            dr.ones(mi.Float, active_node_count),
+        )
 
         points_idx = dr.binary_search(
             0, active_node_count,
             lambda index: dr.gather(mi.Float, x, index) < points.x
         ) - 1
         active = (points_idx != INVALID_IDX)
+        dr.eval(aabb_min, aabb_max, points_idx, active)
 
-        dr.eval(aabb_buffer, aabb_buffer_next, points_idx, leaves, active, leaves_count)
+        leaf_min_parts = []
+        leaf_max_parts = []
+        leaves_count_scalar = 0
 
         if self.debug_logs:
             mi.Log(mi.LogLevel.Debug, "Building octree guiding distribution:")
@@ -286,18 +300,21 @@ class OcSpaceDistr(BaseGuidingDistr):
         while True:
             loop_iter += 1
 
-            #########################################################################
-            # Split each node (`aabb_buffer`) into 8 sub-nodes (`aabb_buffer_next`) #
-            #########################################################################
-            idx = dr.arange(mi.UInt32, active_node_count)
-            aabb_min, aabb_max = OcSpaceDistr.aabbs(aabb_buffer, idx)
-            aabb_middle = (aabb_min + aabb_max) * 0.5
-            OcSpaceDistr.split(
-                aabb_buffer_next, aabb_min, aabb_max, aabb_middle, idx)
+            if (leaves_count_scalar + active_node_count * 8 > self.max_leaf_count or
+                    active_node_count * 8 >= 0xffffffff):
+                raise RuntimeError(
+                    "OcSpaceDistr: Number of leaf nodes exceeds "
+                    "'max_leaf_count'. Please increase 'max_leaf_count', "
+                    "decrease 'max_depth', or increase 'mass_construction_thres'."
+                )
 
-            #########################################
-            # Update `points_idx` for new sub-nodes #
-            #########################################
+            # 1. Split each active node into 8 sub-nodes
+            aabb_middle = (aabb_min + aabb_max) * 0.5
+            child_min, child_max = OcSpaceDistr.split_compact(
+                aabb_min, aabb_max, aabb_middle
+            )
+
+            # 2. Update `points_idx` for new sub-nodes
             aabb_middle_pt = dr.gather(mi.Point3f, aabb_middle, points_idx, active)
             x_offset = dr.select(points.x > aabb_middle_pt.x, 1, 0)
             y_offset = dr.select(points.y > aabb_middle_pt.y, 1, 0)
@@ -305,11 +322,9 @@ class OcSpaceDistr(BaseGuidingDistr):
             offset = OcSpaceDistr.split_offset(x_offset, y_offset, z_offset)
             active_node_count_opaque = dr.opaque(mi.UInt32, active_node_count)
             points_idx[active] = mi.Int32(points_idx + offset * active_node_count_opaque)
-            points_idx = mi.UInt32(points_idx) #FIXME
+            points_idx = mi.UInt32(points_idx)
 
-            ####################################
-            # Determine which nodes are leaves #
-            ####################################
+            # 3. Determine which nodes are leaves
             points_count = dr.zeros(mi.UInt32, active_node_count * 8)
             ones = dr.ones(mi.UInt32, dr.width(points))
             dr.scatter_reduce(dr.ReduceOp.Add, points_count, ones, points_idx, active)
@@ -318,58 +333,42 @@ class OcSpaceDistr(BaseGuidingDistr):
                 (loop_iter >= self.max_depth)
             )
 
-            #########################
-            # Updates leaves buffer #
-            #########################
-            new_leaf_count = dr.count(is_leaf)
-            new_leaf_count_scalar = dr.slice(new_leaf_count)
+            # Collect leaves for this level
+            new_leaf_count_scalar = int(dr.slice(dr.count(is_leaf)))
             if new_leaf_count_scalar > 0:
                 leaf_idx = dr.compress(is_leaf)
-                leaf_aabb_min = dr.gather(mi.Point3f, aabb_buffer_next, leaf_idx * 2 + 0)
-                leaf_aabb_max = dr.gather(mi.Point3f, aabb_buffer_next, leaf_idx * 2 + 1)
+                l_min = dr.gather(mi.Point3f, child_min, leaf_idx)
+                l_max = dr.gather(mi.Point3f, child_max, leaf_idx)
+                dr.schedule(l_min, l_max)
+                leaf_min_parts.append(l_min)
+                leaf_max_parts.append(l_max)
+                leaves_count_scalar += new_leaf_count_scalar
 
-                idx = dr.arange(mi.UInt32, new_leaf_count_scalar)
-                dr.scatter(leaves, leaf_aabb_min, leaves_count * 2 + idx * 2 + 0)
-                dr.scatter(leaves, leaf_aabb_max, leaves_count * 2 + idx * 2 + 1)
-
-                leaves_count += dr.opaque(mi.UInt32, new_leaf_count_scalar)
-
-            #############################################
-            # Update `aabb_buffer` (for next iteration) #
-            #############################################
-            new_active_node_count = active_node_count * 8 - new_leaf_count_scalar
-            new_active_node_count_scalar = dr.slice(new_active_node_count)
+            # 5. Compact remaining non-leaf nodes directly into next level's buffers
+            new_active_node_count_scalar = active_node_count * 8 - new_leaf_count_scalar
             if new_active_node_count_scalar > 0:
-                idx = dr.compress(~is_leaf)
-                aabb_next_min = dr.gather(mi.Point3f, aabb_buffer_next, idx * 2 + 0)
-                aabb_next_max = dr.gather(mi.Point3f, aabb_buffer_next, idx * 2 + 1)
+                next_idx = dr.compress(~is_leaf)
+                aabb_min = dr.gather(mi.Point3f, child_min, next_idx)
+                aabb_max = dr.gather(mi.Point3f, child_max, next_idx)
 
-                idx = dr.arange(mi.UInt32, new_active_node_count_scalar)
-                dr.scatter(aabb_buffer, aabb_next_min, idx * 2 + 0)
-                dr.scatter(aabb_buffer, aabb_next_max, idx * 2 + 1)
-
-            ######################################
-            # Update `points_idx` for new buffer #
-            ######################################
+            # 6. Update `points_idx` for next level
             point_in_leaf = dr.gather(mi.Mask, is_leaf, points_idx, active)
-
-            # Invalidate points that are now in leaves
             points_idx[active & point_in_leaf] = INVALID_IDX
             active &= (points_idx != INVALID_IDX)
 
-            is_new_leaf_int = dr.zeros(mi.UInt32, active_node_count * 8)
-            is_new_leaf_int[is_leaf] = 1
+            is_new_leaf_int = dr.select(is_leaf, mi.UInt32(1), mi.UInt32(0))
             cumulative_new_leaf_count = dr.cumsum(is_new_leaf_int)
-            leaf_count_before_point_idx = dr.gather(mi.UInt32, cumulative_new_leaf_count, points_idx, active)
+            leaf_count_before_point_idx = dr.gather(
+                mi.UInt32, cumulative_new_leaf_count, points_idx, active
+            )
             points_idx[active & (~point_in_leaf)] = points_idx - leaf_count_before_point_idx
 
-            active_node_count = new_active_node_count
+            active_node_count = new_active_node_count_scalar
 
-            ###########################
-            # Early exit & evaluation #
-            ###########################
-            dr.eval(aabb_buffer, aabb_buffer_next, points_idx, leaves, active, leaves_count)
-            leaves_count_scalar = dr.slice(leaves_count)
+            if new_active_node_count_scalar > 0:
+                dr.eval(aabb_min, aabb_max, points_idx, active)
+            else:
+                dr.eval(points_idx, active)
 
             if self.debug_logs:
                 mi.Log(mi.LogLevel.Debug,
@@ -380,26 +379,21 @@ class OcSpaceDistr(BaseGuidingDistr):
             if active_node_count == 0:
                 break
 
-            if leaves_count_scalar + active_node_count * 8 > self.max_leaf_count:
-                raise RuntimeError(
-                    "OcSpaceDistr: Number of leaf nodes exceeds "
-                    "'max_leaf_count'. Please increase 'max_leaf_count', "
-                    "decrease 'max_depth', or increase 'mass_construction_thres'."
-                )
-
         if self.debug_logs:
             mi.Log(mi.LogLevel.Debug, "Finished building octree.")
 
-        # Finalize
-        del (aabb_buffer, aabb_buffer_next, points_idx, is_new_leaf_int,
-             cumulative_new_leaf_count, leaf_count_before_point_idx, point_in_leaf,
-             active, active_node_count, new_active_node_count, new_leaf_count)
+        out_min = dr.zeros(mi.Point3f, leaves_count_scalar)
+        out_max = dr.zeros(mi.Point3f, leaves_count_scalar)
+        off_cur = 0
+        for lm, lx in zip(leaf_min_parts, leaf_max_parts):
+            w = dr.width(lm)
+            dst = dr.arange(mi.UInt32, w) + dr.opaque(mi.UInt32, off_cur)
+            dr.scatter(out_min, lm, dst, mode=dr.ReduceMode.NoConflicts)
+            dr.scatter(out_max, lx, dst, mode=dr.ReduceMode.NoConflicts)
+            off_cur += w
+        dr.eval(out_min, out_max)
 
-        idx = dr.arange(mi.UInt32, leaves_count_scalar)
-        aabb_min = dr.gather(mi.Point3f, leaves, idx * 2 + 0)
-        aabb_max = dr.gather(mi.Point3f, leaves, idx * 2 + 1)
-
-        return aabb_min, aabb_max
+        return out_min, out_max
 
     def estimate_mass_in_leaves(self, aabb_min, aabb_max, seed, log:bool=False):
         """
@@ -482,7 +476,7 @@ class OcSpaceDistr(BaseGuidingDistr):
             filtered_points = dr.gather(
                 mi.Point3f,
                 filtered_points,
-                dr.arange(mi.UInt32, dr.minimum(counter, self.max_leaf_count))
+                dr.arange(mi.UInt32, dr.minimum(counter, self.max_leaf_count - 1))
             )
 
             del points, mass, valid_mask, compact_idx
