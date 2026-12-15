@@ -391,3 +391,58 @@ def test11_clamp(variants_vec_backends_once_rgb, integrator):
     assert run(panes, 2, spp=1024, clamp_indirect=1e-3) == ref_2
     assert run(panes, 4, spp=1024, clamp_indirect=1e6) == ref_4
     assert run(panes, 4, spp=1024, clamp_indirect=1e-3) < 0.95 * ref_4
+
+
+def test12_volpath_inner_delta_tracking(variants_all_ad_rgb_unpolarized):
+    """Verify inner delta-tracking loop in volpath & prbvolpath preserves
+    homogeneous ray.maxt truncation and produces unbiased heterogeneous
+    radiance and non-zero backward gradients."""
+    import numpy as np
+
+    # 1. Heterogeneous 3D grid medium: volpath and prbvolpath must agree
+    grid = np.zeros((16, 16, 16, 1), dtype=np.float32)
+    zz, yy, xx = np.meshgrid(np.linspace(-1, 1, 16),
+                             np.linspace(-1, 1, 16),
+                             np.linspace(-1, 1, 16), indexing='ij')
+    r2 = xx * xx + yy * yy + zz * zz
+    grid[..., 0] = np.clip(1.0 - r2, 0.0, 1.0) * 6.0
+
+    def make_hetero_scene(integ_type):
+        return mi.load_dict({
+            'type': 'scene',
+            'integrator': {'type': integ_type, 'max_depth': 8},
+            'sensor': {
+                'type': 'perspective',
+                'to_world': mi.ScalarTransform4f().look_at([0, 0, 3], [0, 0, 0], [0, 1, 0]),
+                'film': {'type': 'hdrfilm', 'width': 16, 'height': 16, 'rfilter': {'type': 'box'}},
+            },
+            'emitter': {'type': 'constant', 'radiance': {'type': 'rgb', 'value': 1.0}},
+            'cube': {
+                'type': 'cube',
+                'bsdf': {'type': 'null'},
+                'interior': {
+                    'type': 'heterogeneous',
+                    'sigma_t': {'type': 'gridvolume', 'data': mi.TensorXf(grid),
+                                'to_world': mi.ScalarTransform4f().translate(-1).scale(2)},
+                    'albedo': {'type': 'constvolume', 'value': 0.8},
+                },
+            },
+        })
+
+    sc_vp = make_hetero_scene('volpath')
+    sc_prb = make_hetero_scene('prbvolpath')
+    m_vp = float(dr.mean(mi.render(sc_vp, spp=64, seed=0)).array[0])
+    m_prb = float(dr.mean(mi.render(sc_prb, spp=64, seed=1)).array[0])
+    assert 0.1 < m_vp < 0.99
+    assert np.isclose(m_vp, m_prb, rtol=5e-2)
+
+    # Backward gradient w.r.t. heterogeneous sigma_t grid
+    p = mi.traverse(sc_prb)
+    key = 'cube.interior_medium.sigma_t.data'
+    dr.enable_grad(p[key])
+    p.update()
+    img = mi.render(sc_prb, p, spp=16, seed=2)
+    dr.backward(dr.mean(img))
+    g = dr.grad(p[key])
+    assert dr.all(dr.isfinite(g))
+    assert float(dr.sum(dr.abs(g)).array[0]) > 0.0

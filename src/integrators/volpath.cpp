@@ -210,7 +210,7 @@ public:
             // ----------------------- Sampling the RTE -----------------------
             Mask active_medium  = active && (medium != nullptr);
             Mask active_surface = active && !active_medium;
-            Mask act_null_scatter = false, act_medium_scatter = false,
+            Mask act_medium_scatter = false,
                  escaped_medium = false;
 
             // If the medium does not have a spectrally varying extinction,
@@ -239,18 +239,97 @@ public:
                 }
 
                 escaped_medium = active_medium && !mei.is_valid();
-                active_medium &= mei.is_valid();
+                Mask valid_m   = active_medium && mei.is_valid();
 
                 // Handle null and real scatter events
                 Float null_scatter_prob = dr::mean(mei.sigma_n / mei.combined_extinction);
-                Mask null_scatter = sampler->next_1d(active_medium) < null_scatter_prob;
+                Mask null_scatter = (sampler->next_1d(valid_m) < null_scatter_prob) && valid_m;
+                act_medium_scatter = !null_scatter && valid_m;
 
-                act_null_scatter |= null_scatter && active_medium;
-                act_medium_scatter |= !act_null_scatter && active_medium;
-
-                if (dr::any_or<true>(is_spectral && act_null_scatter))
-                    dr::masked(throughput, is_spectral && act_null_scatter) *=
+                if (dr::any_or<true>(is_spectral && null_scatter))
+                    dr::masked(throughput, is_spectral && null_scatter) *=
                         mei.sigma_n / null_scatter_prob;
+
+                // Advance remaining null-scattering events in an inner loop
+                Mask dt_active = null_scatter && dr::any(unpolarized_spectrum(throughput) != 0.f);
+                dr::masked(ray.o, dt_active) = mei.p;
+                dr::masked(si.t, dt_active) = si.t - mei.t;
+
+                if (dr::any_or<true>(dt_active)) {
+                    struct DTState {
+                        Mask dt_active;
+                        Ray3f ray;
+                        Spectrum throughput;
+                        MediumInteraction3f mei;
+                        Float si_t;
+                        Mask act_medium_scatter;
+                        Mask escaped_medium;
+                        Sampler *sampler;
+
+                        DRJIT_TRAVERSE(DTState, dt_active, ray, throughput, mei, si_t,
+                                       act_medium_scatter, escaped_medium, sampler)
+                    } dts = {
+                        dt_active, ray, throughput, mei, si.t,
+                        act_medium_scatter, escaped_medium, sampler
+                    };
+
+                    MediumPtr dt_medium = medium;
+                    SurfaceInteraction3f dt_si = si;
+                    Mask dt_is_spectral = is_spectral;
+
+                    dr::tie(dts) = dr::while_loop(
+                        dr::make_tuple(dts),
+                        [](const DTState &s) { return s.dt_active; },
+                        [this, dt_medium, dt_si, dt_is_spectral, channel](DTState &s) {
+                            Mask dt = s.dt_active;
+                            MediumInteraction3f mei_cur = dt_medium->sample_interaction(
+                                s.ray, s.sampler->next_1d(dt), channel, dt);
+                            dr::masked(mei_cur.t, dt && (s.si_t < mei_cur.t)) = dr::Infinity<Float>;
+
+                            Mask dt_spec = dt && dt_is_spectral;
+                            if (dr::any_or<true>(dt_spec)) {
+                                SurfaceInteraction3f si_tmp = dt_si;
+                                si_tmp.t = s.si_t;
+                                auto [tr, free_flight_pdf] =
+                                    dt_medium->transmittance_eval_pdf(mei_cur, si_tmp, dt_spec);
+                                Float tr_pdf = index_spectrum(free_flight_pdf, channel);
+                                dr::masked(s.throughput, dt_spec) *=
+                                    dr::select(tr_pdf > 0.f, tr / tr_pdf, 0.f);
+                            }
+
+                            Mask esc = dt && !mei_cur.is_valid();
+                            Mask vm  = dt && mei_cur.is_valid();
+
+                            Float np = dr::mean(mei_cur.sigma_n / mei_cur.combined_extinction);
+                            Mask nsc = (s.sampler->next_1d(vm) < np) && vm;
+                            Mask rsc = !nsc && vm;
+
+                            if (dr::any_or<true>(dt_is_spectral && nsc))
+                                dr::masked(s.throughput, dt_is_spectral && nsc) *=
+                                    mei_cur.sigma_n / np;
+
+                            dr::masked(s.mei, dt) = mei_cur;
+                            s.escaped_medium |= esc;
+                            s.act_medium_scatter |= rsc;
+
+                            Mask cont = nsc && dr::any(unpolarized_spectrum(s.throughput) != 0.f);
+                            dr::masked(s.ray.o, cont) = mei_cur.p;
+                            dr::masked(s.si_t, cont) = s.si_t - mei_cur.t;
+                            s.dt_active = cont;
+                        },
+                        "Volumetric Delta Tracking"
+                    );
+
+                    ray = dts.ray;
+                    throughput = dts.throughput;
+                    mei = dts.mei;
+                    si.t = dts.si_t;
+                    act_medium_scatter = dts.act_medium_scatter;
+                    escaped_medium = dts.escaped_medium;
+                    sampler = dts.sampler;
+                }
+
+                active_medium = act_medium_scatter;
 
                 dr::masked(depth, act_medium_scatter) += 1;
                 dr::masked(last_scatter_event, act_medium_scatter) = mei;
@@ -259,11 +338,7 @@ public:
             // Dont estimate lighting if we exceeded number of bounces
             active &= depth < (uint32_t) m_max_depth;
             act_medium_scatter &= active;
-
-            if (dr::any_or<true>(act_null_scatter)) {
-                dr::masked(ray.o, act_null_scatter) = mei.p;
-                dr::masked(si.t, act_null_scatter) = si.t - mei.t;
-            }
+            active_medium &= active;
 
             if (dr::any_or<true>(act_medium_scatter)) {
                 if (dr::any_or<true>(is_spectral))
@@ -389,7 +464,6 @@ public:
                 valid_ray |= non_null_bsdf;
                 specular_chain |= non_null_bsdf && bs.is_delta();
                 specular_chain &= !(active_surface && has_flag(bs.sampled_type, BSDFFlags::Smooth));
-                act_null_scatter |= active_surface && null;
                 Mask has_medium_trans                = active_surface && si.is_medium_transition();
                 dr::masked(medium, has_medium_trans) = si.target_medium(ray.d);
             }

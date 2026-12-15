@@ -174,35 +174,78 @@ class PRBVolpathIntegrator(RBIntegrator):
                 weight[active_medium] *= dr.select(tr_pdf > 0.0, tr / dr.detach(tr_pdf), 0.0)
 
                 escaped_medium = active_medium & ~mei.is_valid()
-                active_medium &= mei.is_valid()
+                valid_m = active_medium & mei.is_valid()
 
                 # Handle null and real scatter events
                 if dr.hint(self.handle_null_scattering, mode='scalar'):
                     scatter_prob = dr.mean(mei.sigma_t / mei.combined_extinction)
-                    act_null_scatter = (sampler.next_1d(active_medium) >= scatter_prob) & active_medium
-                    act_medium_scatter = ~act_null_scatter & active_medium
+                    act_null_scatter = (sampler.next_1d(valid_m) >= scatter_prob) & valid_m
+                    act_medium_scatter = ~act_null_scatter & valid_m
                     weight[act_null_scatter] *= mei.sigma_n / dr.detach(1 - scatter_prob)
                 else:
                     scatter_prob = mi.Float(1.0)
-                    act_medium_scatter = active_medium
+                    act_null_scatter = mi.Bool(False)
+                    act_medium_scatter = valid_m
 
                 depth[act_medium_scatter] += 1
                 last_scatter_event[act_medium_scatter] = dr.detach(mei)
-
-                # Don't estimate lighting if we exceeded number of bounces
                 active &= depth < self.max_depth
                 act_medium_scatter &= active
-                if dr.hint(self.handle_null_scattering, mode='scalar'):
-                    ray.o[act_null_scatter] = dr.detach(mei.p)
-                    si.t[act_null_scatter] = si.t - dr.detach(mei.t)
 
                 weight[act_medium_scatter] *= mei.sigma_s / dr.detach(scatter_prob)
                 throughput *= dr.detach(weight)
 
-                mei = dr.detach(mei)
                 if dr.hint(not is_primal and dr.grad_enabled(weight), mode='scalar'):
-                    Lo = dr.detach(dr.select(active_medium | escaped_medium, L / dr.maximum(1e-8, weight), 0.0))
+                    Lo = dr.detach(dr.select(valid_m | escaped_medium, L / dr.maximum(1e-8, weight), 0.0))
                     dr.backward(δL * weight * Lo)
+
+                mei = dr.detach(mei)
+
+                # Advance remaining null-scattering events in an inner loop
+                if dr.hint(self.handle_null_scattering, mode='scalar'):
+                    dt_active = act_null_scatter & dr.any(throughput != 0.0)
+                    ray.o[dt_active] = dr.detach(mei.p)
+                    si.t[dt_active] = si.t - dr.detach(mei.t)
+
+                    while dr.hint(dt_active, label=f"Volumetric Delta Tracking ({mode.name})"):
+                        u_dt = sampler.next_1d(dt_active)
+                        mei_cur = medium.sample_interaction(ray, u_dt, channel, dt_active)
+                        mei_cur.t = dr.detach(mei_cur.t)
+                        mei_cur.t[dt_active & (si.t < mei_cur.t)] = dr.inf
+
+                        tr_dt, ffp_dt = medium.transmittance_eval_pdf(mei_cur, si, dt_active)
+                        tr_pdf_dt = index_spectrum(ffp_dt, channel)
+                        w_dt = mi.Spectrum(1.0)
+                        w_dt[dt_active] *= dr.select(tr_pdf_dt > 0.0, tr_dt / dr.detach(tr_pdf_dt), 0.0)
+
+                        esc_dt = dt_active & ~mei_cur.is_valid()
+                        vm_dt = dt_active & mei_cur.is_valid()
+
+                        sp_dt = dr.mean(mei_cur.sigma_t / mei_cur.combined_extinction)
+                        nsc_dt = (sampler.next_1d(vm_dt) >= sp_dt) & vm_dt
+                        rsc_dt = ~nsc_dt & vm_dt
+                        w_dt[nsc_dt] *= mei_cur.sigma_n / dr.detach(1 - sp_dt)
+
+                        depth[rsc_dt] += 1
+                        last_scatter_event[rsc_dt] = dr.detach(mei_cur)
+                        active &= depth < self.max_depth
+                        rsc_dt &= active
+
+                        w_dt[rsc_dt] *= mei_cur.sigma_s / dr.detach(sp_dt)
+                        throughput *= dr.detach(w_dt)
+
+                        if dr.hint(not is_primal and dr.grad_enabled(w_dt), mode='scalar'):
+                            Lo_dt = dr.detach(dr.select(vm_dt | esc_dt, L / dr.maximum(1e-8, w_dt), 0.0))
+                            dr.backward(δL * w_dt * Lo_dt)
+
+                        mei[dt_active] = dr.detach(mei_cur)
+                        escaped_medium |= esc_dt
+                        act_medium_scatter |= rsc_dt
+                        dt_active = nsc_dt & dr.any(throughput != 0.0)
+                        ray.o[dt_active] = dr.detach(mei_cur.p)
+                        si.t[dt_active] = si.t - dr.detach(mei_cur.t)
+
+                active_medium = act_medium_scatter
 
                 phase_ctx = mi.PhaseFunctionContext(sampler)
                 phase = mei.medium.phase_function()
