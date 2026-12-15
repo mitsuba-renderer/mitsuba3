@@ -467,6 +467,8 @@ public:
 
     const FloatStorage& extents_data() const { return m_extents; }
 
+    bool extent_adaptive_clamping() const { return m_extent_adaptive_clamping; }
+
     FloatStorage& data() { return m_data; }
 
     const FloatStorage& data() const { return m_data; }
