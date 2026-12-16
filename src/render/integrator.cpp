@@ -188,6 +188,19 @@ MI_VARIANT SamplingIntegrator<Float, Spectrum>::SamplingIntegrator(const Propert
 
 MI_VARIANT SamplingIntegrator<Float, Spectrum>::~SamplingIntegrator() { }
 
+// render_sample(), optionally evaluating the channels before the splat
+template <typename Float, typename Spectrum>
+static void
+render_sample_impl(const SamplingIntegrator<Float, Spectrum> *integrator,
+                   const Scene<Float, Spectrum> *scene,
+                   const Sensor<Float, Spectrum> *sensor,
+                   Sampler<Float, Spectrum> *sampler,
+                   ImageBlock<Float, Spectrum> *block, Float *aovs,
+                   const Vector<Float, 2> &pos,
+                   const Vector<Float, 2> &scale,
+                   const Vector<Float, 2> &offset,
+                   dr::mask_t<Float> active, bool stage);
+
 MI_VARIANT typename SamplingIntegrator<Float, Spectrum>::TensorXf
 SamplingIntegrator<Float, Spectrum>::render(Scene *scene,
                                             Sensor *sensor,
@@ -396,10 +409,20 @@ SamplingIntegrator<Float, Spectrum>::render(Scene *scene,
 
         std::unique_ptr<Float[]> aovs(new Float[n_channels]);
 
+        /* On CUDA, splat in a separate kernel: the warp-level reduction in
+           ImageBlock::put() is slow in the OptiX kernel, where warps have
+           diverged. Single pass only, and the channels must fit in 1 GiB. */
+        bool stage = dr::is_cuda_v<Float> && evaluate && n_passes == 1 &&
+                     jit_flag(JitFlag::ScatterReduceLocal) &&
+                     !jit_flag(JitFlag::SymbolicScope) &&
+                     wavefront_size * n_channels <=
+                         ((size_t) 1 << 30) / sizeof(ScalarFloat);
+
         // Potentially render multiple passes
         for (size_t i = 0; i < n_passes; i++) {
-            render_sample(scene, sensor, sampler, block, aovs.get(), pos,
-                          scale, offset);
+            render_sample_impl<Float, Spectrum>(
+                this, scene, sensor, sampler, block, aovs.get(), pos, scale,
+                offset, true, stage);
 
             if (n_passes > 1) {
                 sampler->advance(); // Will trigger a kernel launch of size 1
@@ -490,6 +513,23 @@ SamplingIntegrator<Float, Spectrum>::render_sample(const Scene *scene,
                                                    const Vector2f &scale,
                                                    const Vector2f &offset,
                                                    Mask active) const {
+    render_sample_impl<Float, Spectrum>(this, scene, sensor, sampler, block,
+                                        aovs, pos, scale, offset, active,
+                                        false);
+}
+
+template <typename Float, typename Spectrum>
+static void
+render_sample_impl(const SamplingIntegrator<Float, Spectrum> *integrator,
+                   const Scene<Float, Spectrum> *scene,
+                   const Sensor<Float, Spectrum> *sensor,
+                   Sampler<Float, Spectrum> *sampler,
+                   ImageBlock<Float, Spectrum> *block, Float *aovs,
+                   const Vector<Float, 2> &pos,
+                   const Vector<Float, 2> &scale,
+                   const Vector<Float, 2> &offset,
+                   dr::mask_t<Float> active, bool stage) {
+    MI_IMPORT_TYPES(Film)
     const Film *film = sensor->film();
     const bool box_filter = film->rfilter()->is_box_filter();
 
@@ -519,12 +559,25 @@ SamplingIntegrator<Float, Spectrum>::render_sample(const Scene *scene,
         ray.cone = ray.cone.scale(dr::rsqrt((ScalarFloat) sampler->sample_count()));
 
     // The sample weight (if stored) follows the channels written here
-    Float *end = sample_channels(scene, sensor, sampler, ray, ray_weight,
-                                 sensor->medium(), aovs, active);
+    Float *end = integrator->sample_channels(scene, sensor, sampler, ray,
+                                             ray_weight, sensor->medium(),
+                                             aovs, active);
     if (film->pixel_weight() == 0.f)
         *end++ = 1.f;
     Assert((size_t) (end - aovs) == block->channel_count());
     DRJIT_MARK_USED(end);
+
+    if constexpr (dr::is_jit_v<Float>) {
+        if (stage) {
+            bool scheduled = false;
+            for (size_t i = 0; i < block->channel_count(); ++i)
+                scheduled |= dr::schedule(aovs[i]);
+            if (scheduled)
+                dr::eval();
+        }
+    } else {
+        DRJIT_MARK_USED(stage);
+    }
 
     // With box filter, ignore random offset to prevent numerical instabilities
     block->put(box_filter ? pos : sample_pos, aovs, active);
