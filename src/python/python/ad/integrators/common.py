@@ -88,15 +88,23 @@ class ADIntegrator(mi.CppADIntegrator):
             # Only use the coalescing feature when rendering enough samples
             block.set_coalesce(block.coalesce() and spp >= 4)
 
-            # Accumulate into the image block
-            ADIntegrator._splat_to_block(
-                block, film, pos,
+            # Accumulate into the image block (on CUDA in a separate kernel,
+            # see SamplingIntegrator::render())
+            values = ADIntegrator._prepare_splat(
+                film,
                 value=L * weight,
                 weight=1.0,
                 alpha=dr.select(valid, mi.Float(1), mi.Float(0)),
                 aovs=aovs,
                 wavelengths=ray.wavelengths
             )
+            if evaluate and dr.backend_v(mi.Float) == dr.JitBackend.CUDA and \
+                    dr.flag(dr.JitFlag.ScatterReduceLocal) and \
+                    not dr.flag(dr.JitFlag.SymbolicScope) and \
+                    dr.width([pos, values]) * len(values) * \
+                    dr.itemsize_v(mi.Float) <= 2**30:
+                dr.eval(values)
+            block.put(pos, values)
 
             # Explicitly delete any remaining unused variables
             del sampler, ray, weight, pos, L, valid
@@ -397,6 +405,18 @@ class ADIntegrator(mi.CppADIntegrator):
         ignored when the film omits the weight channel (see
         `mitsuba.Film.prepare`).
         '''
+        values = ADIntegrator._prepare_splat(film, value, weight, alpha, aovs,
+                                             wavelengths)
+        block.put(pos, values, active)
+
+    @staticmethod
+    def _prepare_splat(film: mi.Film,
+                       value: mi.Spectrum,
+                       weight: mi.Float,
+                       alpha: mi.Float,
+                       aovs: Sequence[mi.Float],
+                       wavelengths: mi.Spectrum):
+        '''Return the film channels of a sample (see ``_splat_to_block()``)'''
         if mi.is_polarized:
             value = mi.unpolarized_spectrum(value)
         values = film.prepare_sample(value, wavelengths,
@@ -404,7 +424,7 @@ class ADIntegrator(mi.CppADIntegrator):
         values += list(aovs)
         if film.pixel_weight() == 0:
             values.append(mi.Float(weight))
-        block.put(pos, values, active)
+        return values
 
 
     def sample(self,
