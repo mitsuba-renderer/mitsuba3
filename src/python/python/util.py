@@ -294,13 +294,14 @@ class _RenderOp(dr.CustomOp):
         # the film's post-processing filters, which are then differentiated by
         # ordinary AD.
         with dr.suspend_grad():
+            # On CUDA, splat in a separate kernel (SamplingIntegrator::render())
             self.integrator.render(
                 scene=self.scene,
                 sensor=sensor,
                 seed=seed[0],
                 spp=spp[0],
                 develop=False,
-                evaluate=False
+                evaluate=dr.backend_v(mi.Float) == dr.JitBackend.CUDA
             )
 
             return film.develop(postprocess=False)
