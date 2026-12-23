@@ -24,7 +24,8 @@ def test01_position_sample_construction_single(variant_scalar_rgb):
   uv=[1, 2],
   time=0,
   pdf=0.002,
-  delta=0
+  delta=0,
+  prim_index=0
 ]"""
     assert str(record) == expected.strip()
 
@@ -32,10 +33,12 @@ def test01_position_sample_construction_single(variant_scalar_rgb):
     si = mi.SurfaceInteraction3f()
     si.time = 50.5
     si.uv = [0.1, 0.8]
+    si.prim_index = 7
     record = mi.PositionSample3f(si)
     assert record.time == si.time \
            and dr.all(record.uv == si.uv) \
-           and record.pdf == 0.0
+           and record.pdf == 0.0 \
+           and record.prim_index == si.prim_index
 
 
 def test02_position_sample_construction_vec(variants_vec_backends_once):
@@ -67,15 +70,18 @@ def test02_position_sample_construction_vec(variants_vec_backends_once):
       [0, 0]],
   time=[0, 0.5, 0.7, 1, 1.5],
   pdf=[0, 0, 0, 0, 0],
-  delta=[0, 0, 0, 0, 0]
+  delta=[0, 0, 0, 0, 0],
+  prim_index=[0, 0, 0, 0, 0]
 ]"""
 
     assert str(records) == expected
     # SurfaceInteraction constructor
     si = dr.zeros(mi.SurfaceInteraction3f, n_records)
     si.time = [0.0, 0.5, 0.7, 1.0, 1.5]
+    si.prim_index = [0, 2, 5, 1, 9]
     records = mi.PositionSample3f(si)
     assert dr.all(records.time == si.time)
+    assert dr.all(records.prim_index == si.prim_index)
 
 
 def test04_direction_sample_construction_single(variants_vec_backends_once):
@@ -97,6 +103,7 @@ def test04_direction_sample_construction_single(variants_vec_backends_once):
   time=[],
   pdf=[0.002],
   delta=[],
+  prim_index=[0],
   d=[[0, 42, -1]],
   dist=[0.13],
   emitter=[0x0]
@@ -148,4 +155,29 @@ def test05_direction_sample_construction_vec(variants_vec_backends_once, np_rng)
     assert dr.allclose(records_batch.p, its)
     assert dr.allclose(records_batch.d, directions)
     assert dr.allclose(records_batch.pdf, pdfs)
+
+
+def test06_prim_index_mesh_and_roundtrip(variants_all_rgb):
+    mesh = mi.load_dict({"type": "cube"})
+    mesh.add_attribute("face_id", np.arange(mesh.face_count(), dtype=np.float32)[:, None])
+    mesh.add_attribute("vertex_pos", np.float32([mesh.vertex_position(i) for i in range(mesh.vertex_count())]).reshape(-1, 3))
+
+    ref = dr.zeros(mi.Interaction3f)
+    ref.p = mi.Point3f(3, 3, 3)
+    s = mi.Point2f([0.3, 0.3], [0.2, 0.8]) if dr.is_jit_v(mi.Float) else mi.Point2f(0.3, 0.8)
+
+    ps = mesh.sample_position(0.0, s)
+    assert dr.all((ps.prim_index > 0) & (ps.prim_index < mesh.face_count()))
+    assert dr.all(mesh.sample_direction(ref, s).prim_index == ps.prim_index)
+
+    si = mi.SurfaceInteraction3f(ps, ref.wavelengths)
+    si.shape = mi.ShapePtr(mesh) if dr.is_jit_v(mi.Float) else mesh
+    assert dr.all(si.prim_index == ps.prim_index)
+    dr.assert_allclose(mesh.eval_attribute_1("face_id", si), mi.Float(ps.prim_index))
+    dr.assert_allclose(mesh.eval_attribute_3("vertex_pos", si), ps.p, atol=1e-5)
+
+    ds = mi.DirectionSample3f(None, si, ref)
+    assert dr.all(mi.PositionSample3f(si).prim_index == ps.prim_index)
+    assert dr.all(ds.prim_index == ps.prim_index)
+    assert dr.all(mi.SurfaceInteraction3f(ds, ref.wavelengths).prim_index == ps.prim_index)
 

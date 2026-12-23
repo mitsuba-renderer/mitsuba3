@@ -412,7 +412,7 @@ struct SurfaceInteraction : Interaction<Float_, Spectrum_> {
                                 const Wavelength &wavelengths)
         : Base(0.f, ps.time, wavelengths, ps.p, ps.n, ps.p_err), uv(ps.uv),
           sh_frame(Frame3f(ps.n)), dp_du(0), dp_dv(0), dn_du(0), dn_dv(0),
-          footprint(0), footprint_scale(1), wi(0), prim_index(0) {}
+          footprint(0), footprint_scale(1), wi(0), prim_index(ps.prim_index) {}
 
     /**
      * This callback method is invoked by dr::zeros<>, and takes care of fields that deviate
