@@ -167,7 +167,8 @@ public:
     void parameters_changed(const std::vector<std::string> &keys) override {
         m_ellipsoids.parameters_changed();
 
-        if (keys.empty() || string::contains(keys, "data")) {
+        if (keys.empty() || string::contains(keys, "data") ||
+            (m_ellipsoids.extent_adaptive_clamping() && string::contains(keys, "opacities"))) {
             recompute_bbox();
             mark_dirty();
         }
@@ -259,24 +260,37 @@ public:
     // Ray tracing routines
     // =============================================================
 
-    template <typename FloatP, typename Ray3fP, typename Ellipsoid>
-    std::pair<FloatP, dr::mask_t<FloatP>>
-    ray_ellipsoid_intersection(const Ray3fP &ray,
-                               Ellipsoid ellipsoid,
-                               dr::mask_t<FloatP> active) const {
+    template <typename FloatP, typename Ray3fP>
+    std::tuple<dr::mask_t<FloatP>, FloatP, Point<FloatP, 2>,
+               dr::uint32_array_t<FloatP>, dr::uint32_array_t<FloatP>>
+    ray_intersect_preliminary_impl(const Ray3fP &ray,
+                                   dr::uint32_array_t<FloatP> prim_index,
+                                   dr::mask_t<FloatP> active) const {
+        MI_MASK_ARGUMENT(active);
         using Value = dr::float32_array_t<FloatP>;
         using Value3 = Vector<Value, 3>;
 
-        auto rot = dr::quat_to_matrix<dr::Matrix<Value, 3>>(ellipsoid.quat);
+        // Load precomputed world-to-unit-sphere transform:
+        // 12 floats (3 x float4, 16-byte aligned): [row0, cx, row1, cy, row2, cz]
+        // where row_k = (rot^T)[k] / (scale[k] * extent).
+        dr::Array<Value, 12> xform;
+        if constexpr (!dr::is_jit_v<FloatP>) {
+            const float *p = m_isect_data_ptr + prim_index * 12u;
+            for (int i = 0; i < 12; ++i)
+                xform[i] = Value(p[i]);
+        } else {
+            xform = Value::template gather_packet_<12>(
+                m_isect_data, prim_index, active, ReduceMode::Auto);
+        }
 
-        // Transform space such that the ellipsoid is now a unit sphere centered
-        // at the origin
-        Value3 l = transpose(rot) * (ray.o - ellipsoid.center);
-        Value3 d = transpose(rot) * ray.d;
+        Value3 r0(xform[0], xform[1], xform[2]);
+        Value3 r1(xform[4], xform[5], xform[6]);
+        Value3 r2(xform[8], xform[9], xform[10]);
+        Value3 center(xform[3], xform[7], xform[11]);
 
-        Value3 scale_rcp = dr::rcp(ellipsoid.scale);
-        l *= scale_rcp;
-        d *= scale_rcp;
+        Value3 delta = ray.o - center;
+        Value3 l(dr::dot(r0, delta), dr::dot(r1, delta), dr::dot(r2, delta));
+        Value3 d(dr::dot(r0, ray.d), dr::dot(r1, ray.d), dr::dot(r2, ray.d));
 
         // Shift the ray origin to the point closest to the center (see sphere.cpp)
         Value A = dr::squared_norm(d),
@@ -296,23 +310,9 @@ public:
         Value maxt = Value(ray.maxt);
         active &= dr::mask_t<FloatP>(solution_found && near_t >= Value(0) &&
                                      near_t <= maxt);
-        FloatP t = FloatP(near_t);
+        FloatP t = dr::select(active, FloatP(near_t), dr::Infinity<FloatP>);
 
-        return { dr::select(active, t, dr::Infinity<FloatP>), active };
-    }
-
-    template <typename FloatP, typename Ray3fP>
-    std::tuple<dr::mask_t<FloatP>, FloatP, Point<FloatP, 2>,
-               dr::uint32_array_t<FloatP>, dr::uint32_array_t<FloatP>>
-    ray_intersect_preliminary_impl(const Ray3fP &ray,
-                                   dr::uint32_array_t<FloatP> prim_index,
-                                   dr::mask_t<FloatP> active) const {
-        MI_MASK_ARGUMENT(active);
-        using Value = dr::float32_array_t<FloatP>;
-        auto ellipsoid = m_ellipsoids.template get_ellipsoid<Value>(prim_index, active);
-        ellipsoid.scale *= m_ellipsoids.template extents<Value>(prim_index, active);
-        auto [t, valid] = ray_ellipsoid_intersection<FloatP, Ray3fP>(ray, ellipsoid, active);
-        return { valid, t, dr::zeros<Point<FloatP, 2>>(), ((uint32_t) -1), prim_index };
+        return { active, t, dr::zeros<Point<FloatP, 2>>(), ((uint32_t) -1), prim_index };
     }
 
     template <typename FloatP, typename Ray3fP>
@@ -402,6 +402,7 @@ public:
         Base::traverse_cb(payload, cb);
         dr::traverse_fn(m_ellipsoids.data(), payload, cb, "m_ellipsoids");
         dr::traverse_fn(m_ellipsoids.extents_data(), payload, cb, "m_ellipsoids_extents");
+        dr::traverse_fn(m_isect_data, payload, cb, "m_isect_data");
         auto &attr_map = m_ellipsoids.attributes();
         for (auto it = attr_map.begin(); it != attr_map.end(); ++it) {
             dr::traverse_fn(it.value(), payload, cb, "m_ellipsoids_attributes");
@@ -442,6 +443,27 @@ private:
                 dr::scatter(data, bbox.max[i], idx * size + i + stride, true, ReduceMode::NoConflicts);
             }
 
+            // Precompute 16-byte-aligned world-to-unit-sphere transform (3 x float4)
+            using F32 = dr::replace_scalar_t<Float, float>;
+            using V3f32 = Vector<F32, 3>;
+            V3f32 scale_rcp = dr::rcp(V3f32(dr::detach(ellipsoid.scale)));
+            auto rot_t = dr::transpose(dr::Matrix<F32, 3>(dr::detach(rot)));
+            V3f32 c32(dr::detach(ellipsoid.center));
+            m_isect_data = dr::empty<FloatStorage>(ellipsoid_count * 12);
+            dr::Array<F32, 12> xform;
+            for (int r = 0; r < 3; ++r) {
+                V3f32 row = rot_t[r] * scale_rcp[r];
+                xform[r * 4 + 0] = row.x();
+                xform[r * 4 + 1] = row.y();
+                xform[r * 4 + 2] = row.z();
+                xform[r * 4 + 3] = c32[r];
+            }
+            dr::scatter(m_isect_data, xform, idx, true, ReduceMode::NoConflicts);
+
+            // Evaluate bbox arrays, device AABB buffer, and precomputed intersection transforms
+            // in a single fused kernel, avoiding 6 redundant recomputations during bbox reduction.
+            dr::eval(data, m_isect_data, bbox.min, bbox.max);
+
             if constexpr (IsGPU) {
                 constexpr JitBackend backend = dr::backend_v<Float>;
                 jit_free(m_device_bboxes);
@@ -457,16 +479,24 @@ private:
                            sizeof(BoundingBoxType) * ellipsoid_count);
             }
 
+            Float bmin_x = dr::min(bbox.min[0]),
+                  bmin_y = dr::min(bbox.min[1]),
+                  bmin_z = dr::min(bbox.min[2]),
+                  bmax_x = dr::max(bbox.max[0]),
+                  bmax_y = dr::max(bbox.max[1]),
+                  bmax_z = dr::max(bbox.max[2]);
+            dr::eval(bmin_x, bmin_y, bmin_z, bmax_x, bmax_y, bmax_z);
+
             m_bbox = ScalarBoundingBox3f(
                 ScalarVector3f(
-                    dr::slice<ScalarFloat>(dr::min(bbox.min[0])),
-                    dr::slice<ScalarFloat>(dr::min(bbox.min[1])),
-                    dr::slice<ScalarFloat>(dr::min(bbox.min[2]))
+                    dr::slice<ScalarFloat>(bmin_x),
+                    dr::slice<ScalarFloat>(bmin_y),
+                    dr::slice<ScalarFloat>(bmin_z)
                 ),
                 ScalarVector3f(
-                    dr::slice<ScalarFloat>(dr::max(bbox.max[0])),
-                    dr::slice<ScalarFloat>(dr::max(bbox.max[1])),
-                    dr::slice<ScalarFloat>(dr::max(bbox.max[2]))
+                    dr::slice<ScalarFloat>(bmax_x),
+                    dr::slice<ScalarFloat>(bmax_y),
+                    dr::slice<ScalarFloat>(bmax_z)
                 )
             );
         } else {
@@ -475,6 +505,8 @@ private:
 
             BoundingBoxType *host_bboxes = (BoundingBoxType *) jit_malloc(
                 JitBackend::None, sizeof(BoundingBoxType) * ellipsoid_count);
+            m_isect_data = dr::empty<FloatStorage>(ellipsoid_count * 12);
+            float *isect_ptr = m_isect_data.data();
 
             m_bbox.reset();
 
@@ -493,12 +525,25 @@ private:
                 );
                 auto prim_bbox = ScalarBoundingBox3f(center - delta, center + delta);
 
+                // Precompute world-to-unit-sphere transform
+                ScalarVector3f scale_rcp = dr::rcp(scale);
+                auto rot_t = dr::transpose(rot);
+                float *dst = isect_ptr + i * 12;
+                for (int r = 0; r < 3; ++r) {
+                    ScalarVector3f row = rot_t[r] * scale_rcp[r];
+                    dst[r * 4 + 0] = (float) row.x();
+                    dst[r * 4 + 1] = (float) row.y();
+                    dst[r * 4 + 2] = (float) row.z();
+                    dst[r * 4 + 3] = (float) center[r];
+                }
+
                 // Append the ellipsoid bounding box to the list
                 host_bboxes[i] = BoundingBoxType(prim_bbox);
 
                 // Expand the shape's bounding box
                 m_bbox.expand(prim_bbox);
             }
+            m_isect_data_ptr = isect_ptr;
 
             jit_free(m_host_bboxes);
             m_host_bboxes = host_bboxes;
@@ -518,6 +563,10 @@ private:
     /// backends, see describe())
     void *m_host_bboxes   = nullptr;
     void *m_device_bboxes = nullptr;
+
+    /// Precomputed packed world-to-unit-sphere intersection transforms (12 floats / ellipsoid)
+    FloatStorage m_isect_data;
+    const float *m_isect_data_ptr = nullptr;
 };
 
 MI_EXPORT_PLUGIN(Ellipsoids)
