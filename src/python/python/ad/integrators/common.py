@@ -583,6 +583,12 @@ class RBIntegrator(ADIntegrator):
                 active=mi.Bool(True)
             )
 
+            # Evaluate primal state on CUDA so primal and replay loops compile separately
+            if (dr.backend_v(mi.Float) == dr.JitBackend.CUDA
+                    and state_out is not None
+                    and not dr.flag(dr.JitFlag.SymbolicScope)):
+                dr.eval(state_out)
+
             # Launch the Monte Carlo sampling process in forward mode (2)
             δL, valid_2, δaovs, state_out_2 = self.sample(
                 mode=dr.ADMode.Forward,
@@ -759,6 +765,12 @@ class RBIntegrator(ADIntegrator):
                 state_in=None,
                 active=mi.Bool(True)
             )
+
+            # Evaluate primal state on CUDA so primal and replay loops compile separately
+            if (dr.backend_v(mi.Float) == dr.JitBackend.CUDA
+                    and state_out is not None
+                    and not dr.flag(dr.JitFlag.SymbolicScope)):
+                dr.eval(state_out)
 
             # Launch Monte Carlo sampling in backward AD mode (2)
             L_2, valid_2, aovs_2, state_out_2 = self.sample(
