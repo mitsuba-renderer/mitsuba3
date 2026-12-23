@@ -399,15 +399,13 @@ public:
      * ``Film::prepare_sample()``. Integrators that nest others (e.g. ``aov``)
      * override it and let every nested integrator write its channels in turn.
      *
+     * In C++, the function writes the channels to the array ``out`` and returns
+     * a pointer just past the last one. In Python, it returns them as a list.
+     *
      * Args:
      *     sensor: The sensor that generated ``ray``
      *
      *     ray_weight: The weight returned by ``Sensor::sample_ray()``
-     *
-     *     out: Output array that receives the channels
-     *
-     * Returns:
-     *     A pointer just past the last written channel
      */
     virtual Float *sample_channels(const Scene *scene,
                                    const Sensor *sensor,

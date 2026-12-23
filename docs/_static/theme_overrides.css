@@ -317,21 +317,43 @@ body[data-theme="dark"] .sphinx-tabs-panel {
     top: 0.26rem;
 }
 
-/* Tweaks for gallery page */
-#gallery .sd-card {
+/* Scene tiles on the gallery page and in grids of class 'scene-grid' */
+:is(#gallery, .scene-grid) .sd-card {
     margin-bottom: 1em;
 }
-#gallery .sd-card .sd-card-body {
+:is(#gallery, .scene-grid) .sd-card .sd-card-body {
     border-left: 1px solid rgba(0, 0, 0, 0.06);
     border-right: 1px solid rgba(0, 0, 0, 0.06);
     border-bottom: 1px solid rgba(0, 0, 0, 0.06);
 }
-#gallery .sd-card .sd-card-body img {
+:is(#gallery, .scene-grid) .sd-card .sd-card-body img {
     height: 100%;
     min-height: 160px;
     object-fit: cover;
     margin-top: 0;
     margin-bottom: 10px;
+}
+
+/* Horizontally scrollable strip with the views of a scene */
+:is(#gallery, .scene-grid) .scene-views {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    margin-bottom: 10px;
+}
+:is(#gallery, .scene-grid) .scene-views > a {
+    flex: 1 0 120px;
+    scroll-snap-align: start;
+}
+:is(#gallery, .scene-grid) .sd-card .scene-views img {
+    display: block;
+    width: 100%;
+    height: 180px;
+    margin-bottom: 0;
+}
+:is(#gallery, .scene-grid) .scene-info {
+    font-size: 0.75em;
 }
 
 /* Refinements of the gallery styling that nbsphinx ships. */
@@ -340,4 +362,28 @@ body[data-theme="dark"] .sphinx-tabs-panel {
 }
 .nbsphinx-gallery > a > div:first-child {
     margin-bottom: 25px;
+}
+
+/* Images with a thin black frame */
+img.framed {
+    border: 1px solid black;
+    box-sizing: border-box;
+}
+
+/* Side-by-side figures with captions */
+.figure-row {
+    display: flex;
+    justify-content: space-between;
+    margin: 1em 0;
+}
+.figure-row figure {
+    margin: 0;
+}
+.figure-row img {
+    width: 100%;
+    margin: 0;
+}
+.figure-row figcaption,
+.figure-row figcaption p {
+    margin: 0.2em 0 0 0;
 }

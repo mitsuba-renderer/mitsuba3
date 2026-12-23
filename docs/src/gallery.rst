@@ -1,17 +1,397 @@
 Gallery
 =======
 
-On this page you will find different 3D scenes ready to be used with Mitsuba 3.
+This page provides a collection of 3D scenes that are ready to render with
+Mitsuba 3. Click on a title to download the scene.
 
-All scenes in this gallery marked with `🅱️ <https://benedikt-bitterli.me/resources/>`_ originate from `Benedikt Bitterli's
-rendering resources <https://benedikt-bitterli.me/resources/>`_. On the official
-webpage you can also download the same scenes for other renderers such as PRBT 4
-and Tungsten.
+Evermotion scenes
++++++++++++++++++
 
-Check the :monosp:`LICENSE.txt` file in the scene folder to learn more about the restrictions of a specific scene. Although note that the majority allow commercial use, and many don't even require attribution.
+These interior scenes are based on the Archinteriors collections by `Evermotion
+<https://evermotion.org/>`__ and were converted to Mitsuba 3 by Arthur Herbette
+and Wenzel Jakob. EPFL's Realistic Graphics Lab obtained the rights to
+redistribute the converted scenes under the `CC BY 4.0
+<https://creativecommons.org/licenses/by/4.0/>`__ license, which permits any use
+with attribution (see the :monosp:`README.txt` file).
+
+Many scenes include multiple views. Scroll sideways to browse them, and click on
+a view to see it in full resolution.
+
+.. grid:: 3
+
+    .. grid-item-card:: `Archinteriors 57 #1 <https://files.mitsuba-renderer.org/evermotion/AI57_001.zip>`__
+        :columns: 6
+        :class-title: sd-text-center sd-font-weight-bold
+        :class-body: sd-text-center
+
+        .. container:: scene-views
+
+            .. image:: https://files.mitsuba-renderer.org/evermotion/AI57_001_cam01_thumb.jpg
+                :target: https://files.mitsuba-renderer.org/evermotion/AI57_001_cam01.jpg
+                :alt: Archinteriors 57 #1, view 1
+                :loading: lazy
+
+            .. image:: https://files.mitsuba-renderer.org/evermotion/AI57_001_cam02_thumb.jpg
+                :target: https://files.mitsuba-renderer.org/evermotion/AI57_001_cam02.jpg
+                :alt: Archinteriors 57 #1, view 2
+                :loading: lazy
+
+        .. container:: scene-info
+
+            1.4 GiB, 2 views
+
+    .. grid-item-card:: `Archinteriors 57 #2 <https://files.mitsuba-renderer.org/evermotion/AI57_002.zip>`__
+        :columns: 6
+        :class-title: sd-text-center sd-font-weight-bold
+        :class-body: sd-text-center
+
+        .. container:: scene-views
+
+            .. image:: https://files.mitsuba-renderer.org/evermotion/AI57_002_cam01_thumb.jpg
+                :target: https://files.mitsuba-renderer.org/evermotion/AI57_002_cam01.jpg
+                :alt: Archinteriors 57 #2, view 1
+                :loading: lazy
+
+            .. image:: https://files.mitsuba-renderer.org/evermotion/AI57_002_cam02_thumb.jpg
+                :target: https://files.mitsuba-renderer.org/evermotion/AI57_002_cam02.jpg
+                :alt: Archinteriors 57 #2, view 2
+                :loading: lazy
+
+        .. container:: scene-info
+
+            2.6 GiB, 2 views
+
+    .. grid-item-card:: `Archinteriors 57 #3 <https://files.mitsuba-renderer.org/evermotion/AI57_003.zip>`__
+        :columns: 6
+        :class-title: sd-text-center sd-font-weight-bold
+        :class-body: sd-text-center
+
+        .. container:: scene-views
+
+            .. image:: https://files.mitsuba-renderer.org/evermotion/AI57_003_cam01_thumb.jpg
+                :target: https://files.mitsuba-renderer.org/evermotion/AI57_003_cam01.jpg
+                :alt: Archinteriors 57 #3, view 1
+                :loading: lazy
+
+            .. image:: https://files.mitsuba-renderer.org/evermotion/AI57_003_cam02_thumb.jpg
+                :target: https://files.mitsuba-renderer.org/evermotion/AI57_003_cam02.jpg
+                :alt: Archinteriors 57 #3, view 2
+                :loading: lazy
+
+        .. container:: scene-info
+
+            2.2 GiB, 2 views
+
+    .. grid-item-card:: `Archinteriors 57 #4 <https://files.mitsuba-renderer.org/evermotion/AI57_004.zip>`__
+        :columns: 6
+        :class-title: sd-text-center sd-font-weight-bold
+        :class-body: sd-text-center
+
+        .. container:: scene-views
+
+            .. image:: https://files.mitsuba-renderer.org/evermotion/AI57_004_cam01_thumb.jpg
+                :target: https://files.mitsuba-renderer.org/evermotion/AI57_004_cam01.jpg
+                :alt: Archinteriors 57 #4, view 1
+                :loading: lazy
+
+            .. image:: https://files.mitsuba-renderer.org/evermotion/AI57_004_cam02_thumb.jpg
+                :target: https://files.mitsuba-renderer.org/evermotion/AI57_004_cam02.jpg
+                :alt: Archinteriors 57 #4, view 2
+                :loading: lazy
+
+        .. container:: scene-info
+
+            2.2 GiB, 2 views
+
+    .. grid-item-card:: `Archinteriors 57 #5 <https://files.mitsuba-renderer.org/evermotion/AI57_005.zip>`__
+        :columns: 6
+        :class-title: sd-text-center sd-font-weight-bold
+        :class-body: sd-text-center
+
+        .. container:: scene-views
+
+            .. image:: https://files.mitsuba-renderer.org/evermotion/AI57_005_cam01_thumb.jpg
+                :target: https://files.mitsuba-renderer.org/evermotion/AI57_005_cam01.jpg
+                :alt: Archinteriors 57 #5, view 1
+                :loading: lazy
+
+            .. image:: https://files.mitsuba-renderer.org/evermotion/AI57_005_cam02_thumb.jpg
+                :target: https://files.mitsuba-renderer.org/evermotion/AI57_005_cam02.jpg
+                :alt: Archinteriors 57 #5, view 2
+                :loading: lazy
+
+        .. container:: scene-info
+
+            3.3 GiB, 2 views
+
+    .. grid-item-card:: `Archinteriors 57 #6 <https://files.mitsuba-renderer.org/evermotion/AI57_006.zip>`__
+        :columns: 6
+        :class-title: sd-text-center sd-font-weight-bold
+        :class-body: sd-text-center
+
+        .. container:: scene-views
+
+            .. image:: https://files.mitsuba-renderer.org/evermotion/AI57_006_cam01_thumb.jpg
+                :target: https://files.mitsuba-renderer.org/evermotion/AI57_006_cam01.jpg
+                :alt: Archinteriors 57 #6, view 1
+                :loading: lazy
+
+            .. image:: https://files.mitsuba-renderer.org/evermotion/AI57_006_cam02_thumb.jpg
+                :target: https://files.mitsuba-renderer.org/evermotion/AI57_006_cam02.jpg
+                :alt: Archinteriors 57 #6, view 2
+                :loading: lazy
+
+        .. container:: scene-info
+
+            1.1 GiB, 2 views
+
+    .. grid-item-card:: `Archinteriors 57 #7 <https://files.mitsuba-renderer.org/evermotion/AI57_007.zip>`__
+        :columns: 6
+        :class-title: sd-text-center sd-font-weight-bold
+        :class-body: sd-text-center
+
+        .. container:: scene-views
+
+            .. image:: https://files.mitsuba-renderer.org/evermotion/AI57_007_cam01_thumb.jpg
+                :target: https://files.mitsuba-renderer.org/evermotion/AI57_007_cam01.jpg
+                :alt: Archinteriors 57 #7, view 1
+                :loading: lazy
+
+            .. image:: https://files.mitsuba-renderer.org/evermotion/AI57_007_cam02_thumb.jpg
+                :target: https://files.mitsuba-renderer.org/evermotion/AI57_007_cam02.jpg
+                :alt: Archinteriors 57 #7, view 2
+                :loading: lazy
+
+        .. container:: scene-info
+
+            1.7 GiB, 2 views
+
+    .. grid-item-card:: `Archinteriors 57 #8 <https://files.mitsuba-renderer.org/evermotion/AI57_008.zip>`__
+        :columns: 6
+        :class-title: sd-text-center sd-font-weight-bold
+        :class-body: sd-text-center
+
+        .. container:: scene-views
+
+            .. image:: https://files.mitsuba-renderer.org/evermotion/AI57_008_cam01_thumb.jpg
+                :target: https://files.mitsuba-renderer.org/evermotion/AI57_008_cam01.jpg
+                :alt: Archinteriors 57 #8, view 1
+                :loading: lazy
+
+            .. image:: https://files.mitsuba-renderer.org/evermotion/AI57_008_cam02_thumb.jpg
+                :target: https://files.mitsuba-renderer.org/evermotion/AI57_008_cam02.jpg
+                :alt: Archinteriors 57 #8, view 2
+                :loading: lazy
+
+        .. container:: scene-info
+
+            1.8 GiB, 2 views
+
+    .. grid-item-card:: `Archinteriors 57 #9 <https://files.mitsuba-renderer.org/evermotion/AI57_009.zip>`__
+        :columns: 6
+        :class-title: sd-text-center sd-font-weight-bold
+        :class-body: sd-text-center
+
+        .. container:: scene-views
+
+            .. image:: https://files.mitsuba-renderer.org/evermotion/AI57_009_cam01_thumb.jpg
+                :target: https://files.mitsuba-renderer.org/evermotion/AI57_009_cam01.jpg
+                :alt: Archinteriors 57 #9, view 1
+                :loading: lazy
+
+            .. image:: https://files.mitsuba-renderer.org/evermotion/AI57_009_cam02_thumb.jpg
+                :target: https://files.mitsuba-renderer.org/evermotion/AI57_009_cam02.jpg
+                :alt: Archinteriors 57 #9, view 2
+                :loading: lazy
+
+        .. container:: scene-info
+
+            1.7 GiB, 2 views
+
+    .. grid-item-card:: `Archinteriors 57 #10 <https://files.mitsuba-renderer.org/evermotion/AI57_010.zip>`__
+        :columns: 6
+        :class-title: sd-text-center sd-font-weight-bold
+        :class-body: sd-text-center
+
+        .. container:: scene-views
+
+            .. image:: https://files.mitsuba-renderer.org/evermotion/AI57_010_cam01_thumb.jpg
+                :target: https://files.mitsuba-renderer.org/evermotion/AI57_010_cam01.jpg
+                :alt: Archinteriors 57 #10, view 1
+                :loading: lazy
+
+            .. image:: https://files.mitsuba-renderer.org/evermotion/AI57_010_cam02_thumb.jpg
+                :target: https://files.mitsuba-renderer.org/evermotion/AI57_010_cam02.jpg
+                :alt: Archinteriors 57 #10, view 2
+                :loading: lazy
+
+        .. container:: scene-info
+
+            1.1 GiB, 2 views
+
+    .. grid-item-card:: `Archinteriors 43 #5 <https://files.mitsuba-renderer.org/evermotion/AI43_005.zip>`__
+        :columns: 6
+        :class-title: sd-text-center sd-font-weight-bold
+        :class-body: sd-text-center
+
+        .. container:: scene-views
+
+            .. image:: https://files.mitsuba-renderer.org/evermotion/AI43_005_cam01_thumb.jpg
+                :target: https://files.mitsuba-renderer.org/evermotion/AI43_005_cam01.jpg
+                :alt: Archinteriors 43 #5, view 1
+                :loading: lazy
+
+            .. image:: https://files.mitsuba-renderer.org/evermotion/AI43_005_cam02_thumb.jpg
+                :target: https://files.mitsuba-renderer.org/evermotion/AI43_005_cam02.jpg
+                :alt: Archinteriors 43 #5, view 2
+                :loading: lazy
+
+        .. container:: scene-info
+
+            222 MiB, 2 views
+
+    .. grid-item-card:: `Archinteriors 43 #1 <https://files.mitsuba-renderer.org/evermotion/AI43_001.zip>`__
+        :class-title: sd-text-center sd-font-weight-bold
+        :class-body: sd-text-center
+
+        .. container:: scene-views
+
+            .. image:: https://files.mitsuba-renderer.org/evermotion/AI43_001_cam01_thumb.jpg
+                :target: https://files.mitsuba-renderer.org/evermotion/AI43_001_cam01.jpg
+                :alt: Archinteriors 43 #1, view 1
+                :loading: lazy
+
+        .. container:: scene-info
+
+            566 MiB
+
+    .. grid-item-card:: `Archinteriors 43 #2 <https://files.mitsuba-renderer.org/evermotion/AI43_002.zip>`__
+        :class-title: sd-text-center sd-font-weight-bold
+        :class-body: sd-text-center
+
+        .. container:: scene-views
+
+            .. image:: https://files.mitsuba-renderer.org/evermotion/AI43_002_cam01_thumb.jpg
+                :target: https://files.mitsuba-renderer.org/evermotion/AI43_002_cam01.jpg
+                :alt: Archinteriors 43 #2, view 1
+                :loading: lazy
+
+        .. container:: scene-info
+
+            617 MiB
+
+    .. grid-item-card:: `Archinteriors 43 #3 <https://files.mitsuba-renderer.org/evermotion/AI43_003.zip>`__
+        :class-title: sd-text-center sd-font-weight-bold
+        :class-body: sd-text-center
+
+        .. container:: scene-views
+
+            .. image:: https://files.mitsuba-renderer.org/evermotion/AI43_003_cam01_thumb.jpg
+                :target: https://files.mitsuba-renderer.org/evermotion/AI43_003_cam01.jpg
+                :alt: Archinteriors 43 #3, view 1
+                :loading: lazy
+
+        .. container:: scene-info
+
+            750 MiB
+
+    .. grid-item-card:: `Archinteriors 43 #4 <https://files.mitsuba-renderer.org/evermotion/AI43_004.zip>`__
+        :class-title: sd-text-center sd-font-weight-bold
+        :class-body: sd-text-center
+
+        .. container:: scene-views
+
+            .. image:: https://files.mitsuba-renderer.org/evermotion/AI43_004_cam01_thumb.jpg
+                :target: https://files.mitsuba-renderer.org/evermotion/AI43_004_cam01.jpg
+                :alt: Archinteriors 43 #4, view 1
+                :loading: lazy
+
+        .. container:: scene-info
+
+            914 MiB
+
+    .. grid-item-card:: `Archinteriors 43 #6 <https://files.mitsuba-renderer.org/evermotion/AI43_006.zip>`__
+        :class-title: sd-text-center sd-font-weight-bold
+        :class-body: sd-text-center
+
+        .. container:: scene-views
+
+            .. image:: https://files.mitsuba-renderer.org/evermotion/AI43_006_cam01_thumb.jpg
+                :target: https://files.mitsuba-renderer.org/evermotion/AI43_006_cam01.jpg
+                :alt: Archinteriors 43 #6, view 1
+                :loading: lazy
+
+        .. container:: scene-info
+
+            346 MiB
+
+    .. grid-item-card:: `Archinteriors 43 #7 <https://files.mitsuba-renderer.org/evermotion/AI43_007.zip>`__
+        :class-title: sd-text-center sd-font-weight-bold
+        :class-body: sd-text-center
+
+        .. container:: scene-views
+
+            .. image:: https://files.mitsuba-renderer.org/evermotion/AI43_007_cam01_thumb.jpg
+                :target: https://files.mitsuba-renderer.org/evermotion/AI43_007_cam01.jpg
+                :alt: Archinteriors 43 #7, view 1
+                :loading: lazy
+
+        .. container:: scene-info
+
+            498 MiB
+
+    .. grid-item-card:: `Archinteriors 43 #8 <https://files.mitsuba-renderer.org/evermotion/AI43_008.zip>`__
+        :class-title: sd-text-center sd-font-weight-bold
+        :class-body: sd-text-center
+
+        .. container:: scene-views
+
+            .. image:: https://files.mitsuba-renderer.org/evermotion/AI43_008_cam01_thumb.jpg
+                :target: https://files.mitsuba-renderer.org/evermotion/AI43_008_cam01.jpg
+                :alt: Archinteriors 43 #8, view 1
+                :loading: lazy
+
+        .. container:: scene-info
+
+            509 MiB
+
+    .. grid-item-card:: `Archinteriors 43 #9 <https://files.mitsuba-renderer.org/evermotion/AI43_009.zip>`__
+        :class-title: sd-text-center sd-font-weight-bold
+        :class-body: sd-text-center
+
+        .. container:: scene-views
+
+            .. image:: https://files.mitsuba-renderer.org/evermotion/AI43_009_cam01_thumb.jpg
+                :target: https://files.mitsuba-renderer.org/evermotion/AI43_009_cam01.jpg
+                :alt: Archinteriors 43 #9, view 1
+                :loading: lazy
+
+        .. container:: scene-info
+
+            489 MiB
+
+    .. grid-item-card:: `Archinteriors 43 #10 <https://files.mitsuba-renderer.org/evermotion/AI43_010.zip>`__
+        :class-title: sd-text-center sd-font-weight-bold
+        :class-body: sd-text-center
+
+        .. container:: scene-views
+
+            .. image:: https://files.mitsuba-renderer.org/evermotion/AI43_010_cam01_thumb.jpg
+                :target: https://files.mitsuba-renderer.org/evermotion/AI43_010_cam01.jpg
+                :alt: Archinteriors 43 #10, view 1
+                :loading: lazy
+
+        .. container:: scene-info
+
+            554 MiB
+
 
 Simple scenes
 +++++++++++++
+
+Scenes marked with `🅱️ <https://benedikt-bitterli.me/resources/>`__ originate from
+`Benedikt Bitterli's rendering resources
+<https://benedikt-bitterli.me/resources/>`__.
 
 .. grid:: 3
 
@@ -74,6 +454,10 @@ Simple scenes
 
 Single object
 +++++++++++++
+
+Scenes marked with `🅱️ <https://benedikt-bitterli.me/resources/>`__ originate from
+`Benedikt Bitterli's rendering resources
+<https://benedikt-bitterli.me/resources/>`__.
 
 .. grid:: 3
 
@@ -232,6 +616,10 @@ Single object
 
 Architecture
 ++++++++++++
+
+Scenes marked with `🅱️ <https://benedikt-bitterli.me/resources/>`__ originate from
+`Benedikt Bitterli's rendering resources
+<https://benedikt-bitterli.me/resources/>`__.
 
 .. grid:: 3
 

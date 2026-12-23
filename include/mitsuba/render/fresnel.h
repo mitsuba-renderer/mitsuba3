@@ -10,15 +10,15 @@ NAMESPACE_BEGIN(mitsuba)
  * Calculates the unpolarized Fresnel reflection coefficient
  * at a planar interface between two dielectrics
  *
+ * C++ callers that store the reciprocal of ``eta`` can pass it as an additional
+ * parameter ``inv_eta`` to avoid a division per evaluation.
+ *
  * Args:
  *     cos_theta_i: Cosine of the angle between the surface normal and the incident ray
  *
  *     eta: Relative refractive index of the interface. A value greater than 1.0
  *         means that the surface normal is pointing into the region of lower
  *         density.
- *
- *     inv_eta: Reciprocal of ``eta``. Callers that store this value can pass
- *         it to avoid a division per evaluation.
  *
  * Returns:
  *     A tuple ``(F, cos_theta_t, eta_it, eta_ti)`` where

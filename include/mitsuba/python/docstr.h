@@ -6550,6 +6550,12 @@ leave it zero.
 The operation is differentiable in the sense that derivatives propagate
 between function parameters and the resulting mesh state.
 
+The C++ interface has two further parameters. ``bbox`` provides the
+bounding box of the positions, if known. ``face_state_valid`` indicates
+that the fourth face word already holds the derived data (see
+``update_face_state()``), which lets a mesh with usable records skip the
+kernel that recomputes it.
+
 Args:
     layout: Describes the content of the vertex records.
 
@@ -6567,13 +6573,7 @@ Args:
         is nonempty.
 
     normal_count: Number of normal groups. Only needed when ``normal_index`` is
-        nonempty.
-
-    bbox: Bounding box of the positions, if known.
-
-    face_state_valid: Set when the fourth face word already holds the
-        derived data (see ``update_face_state()``), which lets a mesh
-        with usable records skip the kernel that recomputes it.)doc";
+        nonempty.)doc";
 
 static const char *__doc_mitsuba_Mesh_from_packed_2 =
 R"doc(Build the mesh from host-side staging data
@@ -9744,15 +9744,13 @@ The default implementation converts the estimate of `sample()` with
 ``Film::prepare_sample()``. Integrators that nest others (e.g. ``aov``)
 override it and let every nested integrator write its channels in turn.
 
+In C++, the function writes the channels to the array ``out`` and returns
+a pointer just past the last one. In Python, it returns them as a list.
+
 Args:
     sensor: The sensor that generated ``ray``
 
-    ray_weight: The weight returned by ``Sensor::sample_ray()``
-
-    out: Output array that receives the channels
-
-Returns:
-    A pointer just past the last written channel)doc";
+    ray_weight: The weight returned by ``Sensor::sample_ray()``)doc";
 
 static const char *__doc_mitsuba_SamplingIntegrator_traverse_cb = R"doc()doc";
 
@@ -13756,15 +13754,15 @@ static const char *__doc_mitsuba_fresnel =
 R"doc(Calculates the unpolarized Fresnel reflection coefficient
 at a planar interface between two dielectrics
 
+C++ callers that store the reciprocal of ``eta`` can pass it as an additional
+parameter ``inv_eta`` to avoid a division per evaluation.
+
 Args:
     cos_theta_i: Cosine of the angle between the surface normal and the incident ray
 
     eta: Relative refractive index of the interface. A value greater than 1.0
         means that the surface normal is pointing into the region of lower
         density.
-
-    inv_eta: Reciprocal of ``eta``. Callers that store this value can pass
-        it to avoid a division per evaluation.
 
 Returns:
     A tuple ``(F, cos_theta_t, eta_it, eta_ti)`` where
@@ -14799,6 +14797,8 @@ This function loads an XML file and converts it to the intermediate
 representation. It handles
 
 - File includes via ``<include>`` tags
+- Python extensions declared via ``<import>`` tags (see
+  `ParserState.imports`)
 - Parameter substitution using the provided parameter list
 - Basic structural validation
 - Source location tracking for error reporting
@@ -14807,15 +14807,14 @@ It does no further interpretation/instantiation.
 
 This function is variant-independent.
 
-In Python, the substitutions are given as keyword arguments, as in
+The ``params`` argument provides a list of parameter substitutions to apply.
+In Python, they are given as keyword arguments, as in
 ``parse_file(config, filename, my_param='value')``.
 
 Args:
     config: Parser configuration options
 
     filename: Path to the XML file to load
-
-    params: List of parameter substitutions to apply
 
 Returns:
     Parser state containing the scene graph)doc";
@@ -14826,15 +14825,14 @@ R"doc(Parse a scene from an XML string and return the resulting parser state
 Similar to parse_file() but takes the XML content as a string. This function
 is variant-independent.
 
-In Python, the substitutions are given as keyword arguments, as in
+The ``params`` argument provides a list of parameter substitutions to apply.
+In Python, they are given as keyword arguments, as in
 ``parse_string(config, xml, my_param='value')``.
 
 Args:
     config: Parser configuration options
 
     string: XML content to parse
-
-    params: List of parameter substitutions to apply
 
 Returns:
     Parser state containing the scene graph)doc";

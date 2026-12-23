@@ -20,11 +20,11 @@ void bind_conditional_irregular_1d(nb::module_ &m, const char *name) {
             .def(nb::init<const FloatStorage &, const FloatStorage &,
                           const std::vector<FloatStorage> &>(),
                  "nodes"_a, "pdf"_a, "nodes_cond"_a,
-                 D(ConditionalIrregular1D, ConditionalIrregular1D, 2))
+                 D(ConditionalIrregular1D, ConditionalIrregular1D))
             .def(nb::init<const FloatStorage &, const TensorXf &,
                           const std::vector<FloatStorage> &>(),
                  "nodes"_a, "pdf"_a, "nodes_cond"_a,
-                 D(ConditionalIrregular1D, ConditionalIrregular1D, 3))
+                 D(ConditionalIrregular1D, ConditionalIrregular1D, 2))
             .def(
                 "eval_pdf",
                 [](const ConditionalIrregular1D *distr, Type x,
@@ -91,11 +91,11 @@ void bind_conditional_regular_1d(nb::module_ &m, const char *name) {
                           const std::vector<ScalarVector2f> &,
                           const std::vector<ScalarUInt32> &>(),
                  "pdf"_a, "range"_a, "range_cond"_a, "size_cond"_a,
-                 D(ConditionalRegular1D, ConditionalRegular1D, 2))
+                 D(ConditionalRegular1D, ConditionalRegular1D))
             .def(nb::init<const TensorXf &, const ScalarVector2f &,
                           const std::vector<ScalarVector2f> &>(),
                  "pdf"_a, "range"_a, "range_cond"_a,
-                 D(ConditionalRegular1D, ConditionalRegular1D, 3))
+                 D(ConditionalRegular1D, ConditionalRegular1D, 2))
             .def(
                 "eval_pdf",
                 [](const ConditionalRegular1D *distr, Type x,

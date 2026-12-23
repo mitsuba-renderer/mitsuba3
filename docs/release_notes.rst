@@ -7,13 +7,229 @@ strive to document breaking API changes in the release notes below.
 
 Mitsuba 3.10.0
 --------------
-*in development*
+*December 23, 2026*
 
-- **Redesigned mesh representation**. The ``Mesh`` class was rewritten from
-  scratch. Improvements include:
+- **New scenes**. The :doc:`gallery <src/gallery>` now provides a large set of
+  high-quality interior scenes by `Evermotion <https://evermotion.org/>`__. The
+  Mitsuba conversion of these scenes is available under a liberal `CC BY 4.0
+  <https://creativecommons.org/licenses/by/4.0/>`__ license.
 
-  - It can now represent with discontinuous attributes (e.g., normals, UVs)
-    without introducing geometric seams.
+  Many features in this release were motivated by challenges posed by these
+  large production assets. See the :doc:`gallery page <src/gallery>` for the
+  full set.
+
+  .. grid:: 2
+      :class-container: scene-grid
+
+      .. grid-item-card:: `Archinteriors 57 #1 <https://files.mitsuba-renderer.org/evermotion/AI57_001.zip>`__
+          :columns: 6
+          :class-title: sd-text-center sd-font-weight-bold
+          :class-body: sd-text-center
+
+          .. container:: scene-views
+
+              .. image:: https://files.mitsuba-renderer.org/evermotion/AI57_001_cam01_thumb.jpg
+                  :target: https://files.mitsuba-renderer.org/evermotion/AI57_001_cam01.jpg
+                  :alt: Archinteriors 57 #1, view 1
+                  :loading: lazy
+
+              .. image:: https://files.mitsuba-renderer.org/evermotion/AI57_001_cam02_thumb.jpg
+                  :target: https://files.mitsuba-renderer.org/evermotion/AI57_001_cam02.jpg
+                  :alt: Archinteriors 57 #1, view 2
+                  :loading: lazy
+
+          .. container:: scene-info
+
+              1.4 GiB, 2 views
+
+      .. grid-item-card:: `Archinteriors 57 #7 <https://files.mitsuba-renderer.org/evermotion/AI57_007.zip>`__
+          :columns: 6
+          :class-title: sd-text-center sd-font-weight-bold
+          :class-body: sd-text-center
+
+          .. container:: scene-views
+
+              .. image:: https://files.mitsuba-renderer.org/evermotion/AI57_007_cam01_thumb.jpg
+                  :target: https://files.mitsuba-renderer.org/evermotion/AI57_007_cam01.jpg
+                  :alt: Archinteriors 57 #7, view 1
+                  :loading: lazy
+
+              .. image:: https://files.mitsuba-renderer.org/evermotion/AI57_007_cam02_thumb.jpg
+                  :target: https://files.mitsuba-renderer.org/evermotion/AI57_007_cam02.jpg
+                  :alt: Archinteriors 57 #7, view 2
+                  :loading: lazy
+
+          .. container:: scene-info
+
+              1.7 GiB, 2 views
+
+      .. grid-item-card:: `Archinteriors 57 #8 <https://files.mitsuba-renderer.org/evermotion/AI57_008.zip>`__
+          :columns: 6
+          :class-title: sd-text-center sd-font-weight-bold
+          :class-body: sd-text-center
+
+          .. container:: scene-views
+
+              .. image:: https://files.mitsuba-renderer.org/evermotion/AI57_008_cam01_thumb.jpg
+                  :target: https://files.mitsuba-renderer.org/evermotion/AI57_008_cam01.jpg
+                  :alt: Archinteriors 57 #8, view 1
+                  :loading: lazy
+
+              .. image:: https://files.mitsuba-renderer.org/evermotion/AI57_008_cam02_thumb.jpg
+                  :target: https://files.mitsuba-renderer.org/evermotion/AI57_008_cam02.jpg
+                  :alt: Archinteriors 57 #8, view 2
+                  :loading: lazy
+
+          .. container:: scene-info
+
+              1.8 GiB, 2 views
+
+      .. grid-item-card:: `Archinteriors 57 #9 <https://files.mitsuba-renderer.org/evermotion/AI57_009.zip>`__
+          :columns: 6
+          :class-title: sd-text-center sd-font-weight-bold
+          :class-body: sd-text-center
+
+          .. container:: scene-views
+
+              .. image:: https://files.mitsuba-renderer.org/evermotion/AI57_009_cam01_thumb.jpg
+                  :target: https://files.mitsuba-renderer.org/evermotion/AI57_009_cam01.jpg
+                  :alt: Archinteriors 57 #9, view 1
+                  :loading: lazy
+
+              .. image:: https://files.mitsuba-renderer.org/evermotion/AI57_009_cam02_thumb.jpg
+                  :target: https://files.mitsuba-renderer.org/evermotion/AI57_009_cam02.jpg
+                  :alt: Archinteriors 57 #9, view 2
+                  :loading: lazy
+
+          .. container:: scene-info
+
+              1.7 GiB, 2 views
+
+- **Custom shapes**. Custom shapes can now be implemented entirely in Python by
+  subclassing :py:class:`mi.Shape <mitsuba.Shape>`. Dr.Jit symbolically traces
+  the underlying :py:func:`ray_intersect_preliminary()
+  <mitsuba.Shape.ray_intersect_preliminary>` function and generates efficient
+  CPU/GPU code targeting OptiX, Metal, and Embree/LLVM.
+
+  Shapes were previously an awkward special case in Mitsuba's otherwise
+  extensible plugin system that required backend-specific native
+  implementations. This change removes that long-standing limitation. A
+  :ref:`companion notebook <sec-other-tutos>` demonstrates the new
+  feature with a Mandelbulb fractal implemented in a few lines of Python.
+
+  .. container:: figure-row
+
+      .. figure:: https://d38rqfq1h7iukm.cloudfront.net/media/uploads/wjakob/2026/12/22/mandelbulb_code.png
+          :class: framed
+          :figwidth: 61%
+          :alt: Python implementation of the Mandelbulb shape
+          :target: https://d38rqfq1h7iukm.cloudfront.net/media/uploads/wjakob/2026/12/22/mandelbulb_code.png
+
+          Complete shape implementation
+
+      .. figure:: https://d38rqfq1h7iukm.cloudfront.net/media/uploads/wjakob/2026/12/22/mandelbulb.jpg
+          :class: framed
+          :figwidth: 37%
+          :alt: Rendering
+          :target: https://d38rqfq1h7iukm.cloudfront.net/media/uploads/wjakob/2026/12/22/mandelbulb.jpg
+
+          Rendered fractal
+
+  A shape may represent a single geometric primitive or an aggregate containing
+  many sub-primitives. All Mitsuba shapes with custom intersection routines
+  (:ref:`sphere <shape-sphere>`, :ref:`disk <shape-disk>`, :ref:`cylinder
+  <shape-cylinder>`, :ref:`ellipsoids <shape-ellipsoids>`, and :ref:`sdfgrid
+  <shape-sdfgrid>`) were migrated to the new interface as part of this change.
+  Previously, shapes had to provide four versions of each intersection routine.
+  This unification removes roughly 3.3K lines of code from Mitsuba.
+  (PR `#1967 <https://github.com/mitsuba-renderer/mitsuba3/pull/1967>`__).
+
+- **Animation and motion blur**. Mitsuba can now represent and render motion
+  blur due to moving sensors, emitters, and shapes.
+
+  .. container:: figure-row
+
+      .. figure:: https://d38rqfq1h7iukm.cloudfront.net/media/uploads/wjakob/2026/12/22/motion_blur.jpg
+          :class: framed
+          :figwidth: 100%
+          :alt: Robot arm moving a ring between pegs
+
+          A moving robot arm rendered with motion blur (courtesy of `Delio Vicini
+          <https://github.com/dvicini>`__)
+
+  At the XML level, a new ``<animation>`` tag lists keyframes in place of a
+  ``<transform>``:
+
+  .. code-block:: xml
+
+      <animation name="to_world">
+          <transform time="0.0">
+              <translate value="0, 0, 0"/>
+          </transform>
+          <transform time="1.0">
+              <translate value="1, 0, 0"/>
+          </transform>
+      </animation>
+
+  The feature builds on native time support in the OptiX, Metal, and Embree
+  backends. For details, see the :ref:`documentation section on animation
+  <sec-animation>`.
+  (PR `#1869 <https://github.com/mitsuba-renderer/mitsuba3/pull/1869>`__,
+  contributed by `Delio Vicini <https://github.com/dvicini>`__).
+
+- **Emitters**:
+
+  - Mitsuba now uses an emitter tree
+    to importance sample emitters according to their estimated contribution
+    similar to Conty Estevez and Kulla
+    :cite:`Conty2018Importance`. Set the scene parameter
+    ``emitter_tree`` to ``false`` to disable this feature.
+    (PR `#2017 <https://github.com/mitsuba-renderer/mitsuba3/pull/2017>`__).
+
+    .. container:: figure-row
+
+        .. figure:: https://d38rqfq1h7iukm.cloudfront.net/media/uploads/wjakob/2026/12/22/emitter_tree_off_top.jpg
+            :class: framed
+            :figwidth: 49%
+            :alt: Restaurant interior rendered without the emitter tree
+            :target: https://d38rqfq1h7iukm.cloudfront.net/media/uploads/wjakob/2026/12/22/emitter_tree_off_top.jpg
+
+            Emitter tree disabled
+
+        .. figure:: https://d38rqfq1h7iukm.cloudfront.net/media/uploads/wjakob/2026/12/22/emitter_tree_on_top.jpg
+            :class: framed
+            :figwidth: 49%
+            :alt: Restaurant interior rendered with the emitter tree
+            :target: https://d38rqfq1h7iukm.cloudfront.net/media/uploads/wjakob/2026/12/22/emitter_tree_on_top.jpg
+
+            Emitter tree *enabled*
+
+  - The new :ref:`portal <emitter-portal>` emitter marks windows, doors, and
+    similar openings through which the :ref:`constant <emitter-constant>` and
+    :ref:`envmap <emitter-envmap>` emitters illuminate an interior scene.
+    (PR `#1953 <https://github.com/mitsuba-renderer/mitsuba3/pull/1953>`__).
+
+  - Area lights accept a ``twosided`` parameter to emit from both sides.
+    (commit `b9286d <https://github.com/mitsuba-renderer/mitsuba3/commit/b9286db17cbb4938cfc43418b2e5b1cf95a2f01f>`__).
+
+  - The :ref:`directional <emitter-directional>` emitter has a new ``angle``
+    parameter that specifies an angular diameter to produce soft shadows.
+    (commit `67bcc3 <https://github.com/mitsuba-renderer/mitsuba3/commit/67bcc3285359ca99a530d227a80d20ba3b9d7ae1>`__).
+
+  - ⚠️ The ``position`` parameter of the :ref:`point <emitter-point>` emitter is
+    no longer exposed by :py:func:`mi.traverse() <mitsuba.traverse>`. Replace
+    ``params['emitter.position']`` with ``params['emitter.to_world']`` and a
+    translation. The ``position`` scene description property is unchanged.
+    (PR `#1869 <https://github.com/mitsuba-renderer/mitsuba3/pull/1869>`__).
+
+- **Mesh representation**. The :py:class:`Mesh <mitsuba.Mesh>` class underwent a
+  substantial rewrite.
+  (PRs `#1933 <https://github.com/mitsuba-renderer/mitsuba3/pull/1933>`__,
+  `#1934 <https://github.com/mitsuba-renderer/mitsuba3/pull/1934>`__).
+  Improvements include:
+
+  - It can represent discontinuous attributes (e.g., normals, UVs)
+    without geometric seams.
 
   - It can directly ingest corner-indexed meshes (e.g., from OBJ files or
     Blender) and efficiently convert them into its representation.
@@ -21,42 +237,41 @@ Mitsuba 3.10.0
   - It tightly packs mesh data into an interleaved representation compatible
     with packet loads/atomics for efficient use in a GPU renderer.
 
-  - It smoothly interpolates vertex tangents, which avoids tesselation
-    artifacts present in prior versions. The interpolation follows the
-    `MikkTSpace <https://github.com/mmikk/MikkTSpace>`__ convention, which
-    makes it possible to use normal maps authored elsewhere in Mitsuba
-    and optimize maps in Mitsuba for use in other tools.
+  - It smoothly interpolates vertex tangents to avoid tessellation artifacts
+    that were present in older Mitsuba versions when rendering anisotropic
+    materials. The interpolation follows the standard `MikkTSpace
+    <https://github.com/mmikk/MikkTSpace>`__ convention, which enables seamless
+    exchange of normal maps between Mitsuba and other 3D modeling applications.
 
-  - Mesh orientation is now a property of the mesh data rather than of the
-    scene description. The face winding order defines the orientation of the
-    surface, and the ``flip_normals`` and ``to_world`` properties are baked
-    into the records once when the shape is built, instead of being reapplied
-    to the result of every query. A flipped mesh written back out via
-    ``write_ply()`` or ``write_packed()`` therefore carries the flip, and
-    reloading it does not require the scene description to repeat it.
+    .. container:: figure-row
 
-  - The directed edge adjacency data structure moved into a standalone
-    ``mi.DirectedEdge`` class that a mesh builds on demand. The new class
-    produces a richer representation while also improving build efficiency.
-    It is reachable through ``mesh.dedge()`` and, for use in vectorized calls,
-    through the ``dedge_opposite()``, ``dedge_vertex_edge()``,
-    ``dedge_vertex_valence()`` and ``dedge_vertex_flags()`` accessors.
+        .. figure:: https://d38rqfq1h7iukm.cloudfront.net/media/uploads/wjakob/2026/12/22/tangents_old.png
+            :class: framed
+            :figwidth: 49%
+            :alt: Anisotropic material with per-face tangents
 
-  - The adjacency and the silhouette sampling density are now built lazily,
-    the first time something asks for them, rather than eagerly whenever a
-    mesh with differentiable positions is updated. Renderers that differentiate
-    geometry without sampling silhouettes (e.g. ``prb``) no longer pay for
-    either. As a consequence, ``sample_silhouette()``,
-    ``invert_silhouette_sample()`` and ``primitive_silhouette_projection()``
-    return an empty result unless the mesh positions carry gradients;
-    previously they did so unless the adjacency happened to exist.
+            Per-face tangents (old)
+
+        .. figure:: https://d38rqfq1h7iukm.cloudfront.net/media/uploads/wjakob/2026/12/22/tangents_new.png
+            :class: framed
+            :figwidth: 49%
+            :alt: Anisotropic material with interpolated tangents
+
+            Interpolated tangents (new)
+
+  - The face winding order now consistently defines the orientation of a mesh.
+
+  - The directed edge adjacency data structure moved into a more fully featured
+    standalone :py:class:`mi.DirectedEdge <mitsuba.DirectedEdge>` class that a
+    mesh builds on demand via :py:meth:`mesh.dedge() <mitsuba.Mesh.dedge>`.
 
   ⚠️ **WARNING** ⚠️: This is an **API-breaking change**. Code that constructs
   meshes or touches mesh scene parameters must be updated as follows.
 
   - **Scene parameters**. A mesh with ``F`` faces and ``V`` vertices further
-    consists of ``P`` surface positions and ``N`` normal groups (``P <= N <=
-    V``). The parameters exposed by ``mi.traverse()`` changed name and shape.
+    consists of ``P`` surface positions and ``N`` normal groups
+    (``P <= N <= V``). The parameters exposed by :py:func:`mi.traverse()
+    <mitsuba.traverse>` changed name and shape.
 
     ============================== ==========================================
     Before (flat buffer)           After (tensor)
@@ -68,12 +283,12 @@ Mitsuba 3.10.0
     vertex attribute ``[dV]``      ``(V, d)``, and ``(F, d)`` per face
     ============================== ==========================================
 
-    The ``position_index`` ``[V]`` and ``normal_index`` ``[V]`` entries are
-    new and writable. These maps are empty by default and indicate that there
+    The new ``position_index`` ``[V]`` and ``normal_index`` ``[V]`` entries are
+    empty by default and indicate that there
     is no indirection for positions/normals.
 
-    Because the values are now shaped tensors, the flat-buffer bookkeeping that
-    used to surround an edit tends to disappear:
+    Because the values are now tensors, the flat buffer boilerplate code that
+    used to surround scene parameter updates tends to disappear:
 
     .. code-block:: python
 
@@ -85,8 +300,9 @@ Mitsuba 3.10.0
         # After
         params['teapot.positions'] += mi.TensorXf([[0, 0, 0.5]])
 
-    An operation that does need the structure-of-arrays layout, such as
-    applying a ``Transform4f``, converts in either direction via ``flip_axes``:
+    An operation that does need the structure-of-arrays layout, such as applying
+    a :py:attr:`Transform4f <mitsuba.Transform4f>`, converts in either direction
+    via ``flip_axes``:
 
     .. code-block:: python
 
@@ -126,59 +342,61 @@ Mitsuba 3.10.0
                        positions=vertex_pos)                 # (P, 3) TensorXf
 
     The constructor optionally also accepts ``normals``, ``texcoords``,
-    ``position_index``, and ``normal_index``. Alternatively,
-    an empty mesh created via ``mi.Mesh(name)`` can be built by calling
-    ``from_fields()`` (the same parameters as above), ``from_corners()``
+    ``position_index``, and ``normal_index``. Alternatively, an empty mesh
+    created via ``mi.Mesh(name)`` can be built by calling
+    :py:meth:`from_fields() <mitsuba.Mesh.from_fields>` (the same parameters as
+    above), :py:meth:`from_corners() <mitsuba.Mesh.from_corners>`
     (corner-indexed data as produced by OBJ files or DCC applications), or
-    ``from_packed()`` (the packed representation verbatim).
+    :py:meth:`from_packed() <mitsuba.Mesh.from_packed>` (the packed
+    representation verbatim).
 
-   - **Parameter handling and winding order**: The face winding order now
-     defines the orientation of the surface. In particular, the geometric
-     normal of a face follows from the right hand rule applied to its
-     positions. Shading normals must lie in the same hemisphere, and ``Mesh``
-     maintains that invariant.
+  - **Winding order**: The face winding order now defines the surface orientation
+    via the right hand rule, and shading normals are kept in the same hemisphere.
+    Mesh-based shapes bake ``flip_normals`` and ``to_world`` into the vertex
+    positions and winding order at construction time.
 
-     The ``flip_normals`` and ``to_world`` transformation parameters of
-     mesh-based shapes are now baked into the vertex positions and winding
-     order at construction time.
-
-  - **Method renames**. The remaining interface changes are mechanical:
+  - **Method renames**. The following members were renamed for consistency:
 
     ============================================ ==============================
     Before                                       After
     ============================================ ==============================
-    ``faces_buffer()``                           ``faces()``
-    ``vertex_positions_buffer()``                ``positions()``
-    ``vertex_normals_buffer()``                  ``normals()``
-    ``vertex_texcoords_buffer()``                ``texcoords()``
-    ``attribute_buffer(name)``                   ``attribute(name)``
-    ``has_vertex_texcoords()``                   ``has_texcoords()``
-    ``has_vertex_normals()``                     ``has_normals()``
-    ``recompute_vertex_normals()``               ``recompute_normals()``
-    ``mesh.merge(other)``                        ``mi.Mesh.merge(shapes)``
-    ``build_directed_edges()``                   ``dedge()``
-    ``opposite_dedge(e)``                        ``dedge_opposite(e)``
-    ``edge_indices(f, i)``                       ``dedge_indices(3 * f + i)``
+    ``faces_buffer()``                           :py:meth:`faces() <mitsuba.Mesh.faces>`
+    ``vertex_positions_buffer()``                :py:meth:`positions() <mitsuba.Mesh.positions>`
+    ``vertex_normals_buffer()``                  :py:meth:`normals() <mitsuba.Mesh.normals>`
+    ``vertex_texcoords_buffer()``                :py:meth:`texcoords() <mitsuba.Mesh.texcoords>`
+    ``attribute_buffer(name)``                   :py:meth:`attribute(name) <mitsuba.Mesh.attribute>`
+    ``has_vertex_texcoords()``                   :py:meth:`has_texcoords() <mitsuba.Mesh.has_texcoords>`
+    ``has_vertex_normals()``                     :py:meth:`has_normals() <mitsuba.Mesh.has_normals>`
+    ``recompute_vertex_normals()``               :py:meth:`recompute_normals() <mitsuba.Mesh.recompute_normals>`
+    ``mesh.merge(other)``                        :py:meth:`mi.Mesh.merge(shapes) <mitsuba.Mesh.merge>`
+    ``build_directed_edges()``                   :py:meth:`dedge() <mitsuba.Mesh.dedge>`
+    ``opposite_dedge(e)``                        :py:meth:`dedge_opposite(e) <mitsuba.Mesh.dedge_opposite>`
+    ``edge_indices(f, i)``                       :py:meth:`dedge_indices(3 * f + i) <mitsuba.Mesh.dedge_indices>`
     ============================================ ==============================
 
 - **Packed containers**. The new ``.packed`` :ref:`file format
-  <sec-packed-format>` bundles the meshes and textures of a scene in a
-  container that is memory-mapped and decompressed straight into the memory
-  used by the renderer. :py:meth:`mitsuba.Mesh.write_packed` and the new :ref:`packed
+  <sec-packed-format>` bundles the meshes and textures of a scene in a container
+  that is memory-mapped and decompressed straight into the memory used by the
+  renderer. :py:meth:`mitsuba.Mesh.write_packed` and the new :ref:`packed
   <shape-packed>` shape plugin store and load meshes in their internal
-  representation, which is considerably faster than the other mesh formats.
-  The :ref:`bitmap <texture-bitmap>` texture plugin loads BC4, BC5, and BC7
+  representation, which is considerably faster than the other mesh formats. The
+  :ref:`bitmap <texture-bitmap>` texture plugin loads BC4, BC5, and BC7
   block-compressed textures from containers produced by the ``mitsuba.pack_tex``
   script, which the ``cuda`` and ``metal`` variants sample directly using the
   hardware texture units. This shrinks the GPU memory footprint of 8-bit
-  textures by a factor of 4 to 8. The :py:class:`mitsuba.PackedFile` class implements the
-  container. The ``serialized`` plugin continues to read the legacy
-  ``.serialized`` format, but ``write_serialized()`` was
-  replaced by ``write_packed()``.
+  textures by a factor of 4 to 8. The :py:class:`mitsuba.PackedFile` class
+  implements a container for this new format. The ``serialized`` plugin continues to read the
+  legacy ``.serialized`` format, but ``write_serialized()`` was replaced by
+  :py:meth:`write_packed() <mitsuba.Mesh.write_packed>`.
+  (commits `f524ba <https://github.com/mitsuba-renderer/mitsuba3/commit/f524ba879935e5b6364f43619fa4122bcbc41233>`__,
+  `23415c <https://github.com/mitsuba-renderer/mitsuba3/commit/23415c5620fd7d58a92503dac5406d36fa564acb>`__,
+  `1ee9c0 <https://github.com/mitsuba-renderer/mitsuba3/commit/1ee9c08f13912ed7c36382d5332b18faaa9b7c51>`__).
 
 - **Ray visibility and null surfaces**. Shapes and emitters accept a
   ``visibility`` property with the following possible values and
-  interpretations:
+  interpretations
+  (PR `#1961 <https://github.com/mitsuba-renderer/mitsuba3/pull/1961>`__,
+  commit `a1d1a1 <https://github.com/mitsuba-renderer/mitsuba3/commit/a1d1a1d0ba068ee0cf0a2b019a5f1f76681838f9>`__):
 
   - ``all``: the object is unconditionally visible. This is the default.
 
@@ -192,17 +410,11 @@ Mitsuba 3.10.0
     reflection). This is useful to place invisible area lights into a
     scene.
 
-  - ``hidden``: the object exists but is not observed by regular rays.
-    This could be useful for implementing measurement surfaces (e.g.
-    irradiance sensors) or to add a special type of geometry that is only
-    found via explicit ``RayMask.All`` queries performed by a custom
-    integrator.
-
-  The value of the property is available as `Shape.visibility()` and
-  `Emitter.visibility()` (a `ShapeVisibility`), and `Shape.has_null()` reports
-  whether the shape's BSDF has a null component. BSDFs that advertise
-  `BSDFFlags.Null` must implement `BSDF.eval_null()`, since shadow rays now
-  evaluate it.
+  - ``hidden``: the object exists but is not observed by regular rays. This
+    could be useful for implementing measurement surfaces (e.g. irradiance
+    sensors) or to add a special type of geometry that is only found via
+    explicit :py:attr:`RayMask.All <mitsuba.RayMask.All>` queries performed by a
+    custom integrator.
 
   ⚠️ **WARNING** ⚠️: This is an **API-breaking change**. Several functions and
   types gained ``ray_mask`` arguments in the position that ``active`` used to
@@ -227,108 +439,332 @@ Mitsuba 3.10.0
       si.emitter(scene, ray_mask=..., active=True)
       mi.DirectionSample3f(scene, si, ref, ray_mask=...)
 
-  Integrators should trace camera rays with ``mi.RayMask.Primary`` and all
-  other rays with the default ``mi.RayMask.Secondary``.
+  Integrators should trace camera rays with :py:attr:`mi.RayMask.Primary
+  <mitsuba.RayMask.Primary>` and all other rays with the default
+  :py:attr:`mi.RayMask.Secondary <mitsuba.RayMask.Secondary>`.
 
-- Surfaces with a null BSDF component (``null``, ``mask``, ``thindielectric``,
-  etc.) no longer occlude shadow rays and no longer count as path vertices,
-  which enables emitter sampling through foliage, thin dielectrics with a
-  single sheet of glass, etc. New functions `Scene.ray_test_tr()` and
-  `Scene.ray_intersect_tr()` generalize the existing shadow ray test and ray
-  tracing queries, while skipping null BSDF surfaces and returning the
-  associated transmittance.
+- Surfaces with a null BSDF component (:ref:`null <bsdf-null>`, :ref:`mask
+  <bsdf-mask>`, :ref:`thindielectric <bsdf-thindielectric>`, etc.) no longer
+  occlude shadow rays and no longer count as path vertices, which enables
+  emitter sampling through foliage, thin dielectrics with a single sheet of
+  glass, etc. New functions :py:meth:`Scene.ray_test_tr()
+  <mitsuba.Scene.ray_test_tr>` and :py:meth:`Scene.ray_intersect_tr()
+  <mitsuba.Scene.ray_intersect_tr>` generalize the existing shadow ray test and
+  ray tracing queries, while skipping null BSDF surfaces and returning the
+  associated transmittance. BSDFs that advertise :py:attr:`BSDFFlags.Null
+  <mitsuba.BSDFFlags.Null>` must implement :py:meth:`BSDF.eval_null()
+  <mitsuba.BSDF.eval_null>`, since shadow rays now evaluate it.
+  (PR `#1961 <https://github.com/mitsuba-renderer/mitsuba3/pull/1961>`__).
 
 - **Ray epsilon**. Rays spawned from a surface must be offset by a small
   distance to avoid self-intersection. Mitsuba previously used a fixed fraction
   (1500 ULP) of the largest coordinate magnitude and an even larger fraction
-  (15000 ULP) for the far end of shadow rays. These are >2-3 orders of
+  (15000 ULP) for the far end of shadow rays. These are 2-3 orders of
   magnitude larger than what the backends actually require in practice (~1-8
-  ULP), and it introduces light leaks and breaks ray tracing of small scenes or
+  ULP), which introduces light leaks and breaks ray tracing of small scenes or
   closely spaced surfaces.
 
   Shapes now explicitly bound the rounding error of their intersections via new
-  fields - `Interaction3f.p_err` and `PositionSample3f.p_err`.
-  `Interaction3f.spawn_ray` uses it to offset the ray origin, and a new
-  overload of `Interaction3f.spawn_ray_to`  uses it to also handle the bounds
-  on both sides of a shadow ray test. The bounds are close to the hardware's
-  actual needs and adapts to the scene scale and the surface orientation.
+  fields :py:attr:`Interaction3f.p_err <mitsuba.Interaction3f.p_err>` and
+  :py:attr:`PositionSample3f.p_err <mitsuba.PositionSample3f.p_err>` which are
+  used for ray tracing. The bounds are close to the hardware's actual needs and
+  adapt to the scene scale and the surface orientation.
+  (PR `#1962 <https://github.com/mitsuba-renderer/mitsuba3/pull/1962>`__).
 
 - **Analytic shape fixes**. A thorough review pass over all analytic shapes
   resolved numerical issues in ray-intersection and directional sampling
   routines. It also addressed inconsistent handling of ray flags, mirroring
   transformations, the ``flip_normals`` flag, and inconsistencies between
   ray intersection and parameterization routines.
-
-- **Custom shapes**. Custom shapes can now be implemented entirely in Python by
-  subclassing :py:class:`mi.Shape <mitsuba.Shape>`. Dr.Jit symbolically traces
-  the underlying :py:func:`ray_intersect_preliminary()
-  <mitsuba.Shape.ray_intersect_preliminary>` function and generates efficient
-  CPU/GPU code targeting OptiX, Metal, and Embree/LLVM.
-
-  Shapes were previously an awkward special case in Mitsuba's otherwise
-  extensible plugin system that required backend-specific native
-  implementations. This change removes that long-standing limitation. A
-  :ref:`companion Jupyter notebook <sec-other-tutos>` demonstrates the new
-  feature with a Mandelbulb fractal implemented in a few lines of Python.
-
-  A shape may represent a single geometric primitive or an aggregate containing
-  many sub-primitives. All Mitsuba shapes with custom intersection routines
-  (``sphere``, ``disk``, ``cylinder``, ``ellipsoids``, and ``sdfgrid``) were
-  migrated to the new interface as part of this change. A Python shape that
-  carries an area emitter or sensor calls :py:func:`initialize()
-  <mitsuba.Shape.initialize>` at the end of its constructor, like the C++
-  plugins do.
-
-  This unification removes roughly 3.3K lines of code from Mitsuba. Previously,
-  shapes had to provide four versions of each intersection routine: a C++
-  template, an Embree packet implementation, OptiX shaders with precompiled
-  PTX, and MSL libraries with precompiled binaries. They additionally required
-  backend-specific POD layouts and data-transfer logic.
-
-- **Animation and motion blur**. Mitsuba can now represent and render motion
-  blur due to moving sensors, emitters, and shapes. At the XML level, a new
-  ``<animation>`` tag lists keyframes in place of a ``<transform>``:
-
-  .. code-block:: xml
-
-      <animation name="to_world">
-          <transform time="0.0">
-              <translate value="0, 0, 0"/>
-          </transform>
-          <transform time="1.0">
-              <translate value="1, 0, 0"/>
-          </transform>
-      </animation>
-
-  The feature builds on native time support in the OptiX, Metal, and Embree
-  backends. For details, see the :ref:`documentation section on animation
-  <sec-animation>`. (contributed by `Delio Vicini <https://github.com/dvicini>`__).
-
-  ⚠️ The ``position`` parameter of the point emitter is no longer exposed by
-  ``mi.traverse()``. Replace ``params['emitter.position']`` with
-  ``params['emitter.to_world']`` and a translation. The ``position`` scene
-  description property is unchanged.
+  (PR `#1965 <https://github.com/mitsuba-renderer/mitsuba3/pull/1965>`__).
 
 - **Python integration**. Scenes can now bundle custom Python plugins
   (e.g., light sources, shapes, etc.) and import them with ``<import>`` tags
   from scene XML files. See the
   :ref:`documentation <sec-python-extensions>` for details.
+  (commit `ff29c8 <https://github.com/mitsuba-renderer/mitsuba3/commit/ff29c83e11068214ccdc6d31491711aece232ca0>`__).
 
-  A new Python entry point (``python -m mitsuba <...>``) behaves identically to
-  the previously existing ``mitsuba`` C++ binary and can process scenes with
-  custom Python extensions. When Mitsuba is installed through :monosp:`pip`,
-  the ``mitsuba`` command refers to this Python frontend.
+  A new Python-based command line application (``python -m mitsuba <...>``)
+  behaves identically to the previously existing ``mitsuba`` C++ binary and can
+  process scenes with custom Python extensions. When Mitsuba is installed through :monosp:`pip`,
+  the ``mitsuba`` command refers to this Python version.
+  (commit `00c907 <https://github.com/mitsuba-renderer/mitsuba3/commit/00c9075c14b33c9be428c73dd0ec406b34b20310>`__).
 
 - **Textured area emitters** are now uniformly sampled by default, as the
   importance sampling routine was very expensive and had numerous drawbacks.
   To importance sample the texture, set the ``sample_texture`` parameter.
+  (commit `22113b <https://github.com/mitsuba-renderer/mitsuba3/commit/22113b8b10500930e5a686cbd426680999268269>`__).
 
 - **Quadrature routines moved to Dr.Jit**. The ``mitsuba.quad`` submodule and
-  the ``mitsuba/core/quad.h`` header were removed. The Gauss-Legendre,
-  Gauss-Lobatto, composite Simpson and Chebyshev rules now live in
-  ``drjit.quad`` (C++: ``drjit/quad.h``). The Python functions take the
-  desired output array type as their first argument, e.g.
-  ``dr.quad.gauss_legendre(mi.Float, n)`` replaces ``mi.quad.gauss_legendre(n)``.
+  the ``mitsuba/core/quad.h`` header were moved to Dr.Jit (``drjit.quad``, C++:
+  ``drjit/quad.h``).
+  (commit `fd9c9c <https://github.com/mitsuba-renderer/mitsuba3/commit/fd9c9ceb38deb511a5c3f8479c8b14c0b552167e>`__).
+
+- **Features for denoising**. The BSDF interface was redesigned to provide the
+  feature images needed by denoisers like OIDN or DLSS. The new method
+  :py:meth:`BSDF.eval_features() <mitsuba.BSDF.eval_features>` returns a
+  :py:class:`BSDFFeatures3f <mitsuba.BSDFFeatures3f>` record with everything
+  that such a feature pass requires. The :ref:`aov <integrator-aov>` integrator
+  exposes the albedo components and the roughness as new AOV types.
+  (commits `5f0eb1 <https://github.com/mitsuba-renderer/mitsuba3/commit/5f0eb1a9f2b0b370b19c122d73fc0bed5b89fe38>`__,
+  `24bd20 <https://github.com/mitsuba-renderer/mitsuba3/commit/24bd20b006dcc8779eabada2af1aa0cf92d452a8>`__).
+
+  ⚠️ This method replaces ``BSDF.eval_diffuse_reflectance()`` and
+  ``BSDF.sh_frame()``.
+
+- **Ray flags**. The :py:class:`RayFlags <mitsuba.RayFlags>` enumeration was
+  crunched to simplify the shape implementations.
+  (PR `#1924 <https://github.com/mitsuba-renderer/mitsuba3/pull/1924>`__).
+
+  ⚠️ Code that uses the previous flags must be updated as follows.
+
+  ============================================ ================================
+  Before                                       After
+  ============================================ ================================
+  ``Empty``                                    ``Minimal``
+  ``UV``, ``dPdUV``, ``ShadingFrame``          ``Shading``
+  ``dNSdUV``                                   ``Shading | NormalPartials``
+  ``dNGdUV``                                   removed
+  ``All``                                      ``Default``
+  ``AllNonDifferentiable``                     ``Default | DetachShape``
+  ============================================ ================================
+
+- **Removal of ray differentials**. Ray differentials were completely removed and
+  replaced by *ray cones* (see the next point). This means that API such as the
+  ``RayDifferential3f`` type, ``Sensor.sample_ray_differential()``, the
+  ``si.duv_dx`` and ``si.duv_dy`` fields along with ``si.compute_uv_partials()``
+  and ``si.has_uv_partials()``, the ``BSDFFlags.NeedsDifferentials`` flag, and
+  the ``duv_dx``/``duv_dy`` AOVs is no longer available.
+  (commit `198499 <https://github.com/mitsuba-renderer/mitsuba3/commit/198499b5c242cd2eb7258a5568bc9cf717c43d4e>`__).
+
+- **Ray cones**. Sensors now attach a *ray cone* to each
+  camera ray, which is projected onto the surface to obtain a UV-space footprint
+  (:py:attr:`si.footprint <mitsuba.SurfaceInteraction3f.footprint>`). The
+  :ref:`bitmap <texture-bitmap>` texture uses it in the new ``trilinear`` and
+  ``anisotropic`` filter modes. Filtering currently only affects directly
+  visible surfaces.
+  (PR `#1964 <https://github.com/mitsuba-renderer/mitsuba3/pull/1964>`__).
+
+  .. figure:: ../resources/data/docs/images/textures/bitmap_filtering.svg
+      :width: 100%
+      :alt: Checkerboard plane rendered with different texture filter modes
+
+      Checkerboard rendered with 1 sample per pixel using the ``bilinear``,
+      ``trilinear``, and ``anisotropic`` filter modes. The right half of each
+      image shows a converged reference.
+
+- **Textures**:
+
+  - The new :ref:`math <texture-math>` texture evaluates a user-provided
+    expression that can combine an arbitrary number of input textures. The
+    following example removes half of the saturation from an image and darkens
+    the result using a second texture.
+    (PR `#1944 <https://github.com/mitsuba-renderer/mitsuba3/pull/1944>`__).
+
+    .. code-block:: xml
+
+        <texture type="math">
+            <string name="expr" value="lerp(luminance(in[0]), in[0], 0.5) * in[1]"/>
+            <texture type="bitmap" name="in0">
+                <string name="filename" value="wood.jpg"/>
+            </texture>
+            <texture type="bitmap" name="in1">
+                <string name="filename" value="dirt.jpg"/>
+            </texture>
+        </texture>
+
+  - The new :ref:`lut <texture-lut>` texture transforms another texture using a
+    lookup table, for example to apply a color map or a tone curve.
+    (commit `243d56 <https://github.com/mitsuba-renderer/mitsuba3/commit/243d56cd25e98f3655612ba22550399c7f7f6902>`__).
+
+- **Shapes**:
+
+  - The new :ref:`displace <shape-displace>` shape displaces the vertices of a
+    nested mesh using a height texture.
+    (commit `c62721 <https://github.com/mitsuba-renderer/mitsuba3/commit/c62721b34fbf143840070502e0d342e300732bfc>`__).
+
+  - The :ref:`linearcurve <shape-linearcurve>` and :ref:`bsplinecurve
+    <shape-bsplinecurve>` shapes can load curves from :ref:`.packed files
+    <sec-packed-curve>`.
+    (commit `f04ea5 <https://github.com/mitsuba-renderer/mitsuba3/commit/f04ea5f7417e4e5f46f690600d23e24bb37c1837>`__).
+
+  - :py:meth:`Mesh.parts() <mitsuba.Mesh.parts>` and :py:meth:`Mesh.find_part()
+    <mitsuba.Mesh.find_part>` provide information about the original meshes that
+    were combined into a merged mesh.
+    (commit `e25f24 <https://github.com/mitsuba-renderer/mitsuba3/commit/e25f24c676d66bb5de188942dade0d988c7336e8>`__).
+
+  - Compatible meshes within a shape group are now merged automatically.
+    (commit `fa378a <https://github.com/mitsuba-renderer/mitsuba3/commit/fa378a6885b1d82bd186bce37de74931c25c5b1e>`__).
+
+  - GPU acceleration data structures are now compacted on the first build but
+    not when they are rebuilt later (e.g., in differentiable rendering). Set
+    ``compact_accel`` (formerly ``compact_acceleration_structures``) to override.
+    (commit `b8022d <https://github.com/mitsuba-renderer/mitsuba3/commit/b8022d707f976772ac9063fa890ad13b4cfe11af>`__).
+
+- **Post-processing filters**. The new :py:class:`PostProcess
+  <mitsuba.PostProcess>` plugin type (XML tag ``<postprocess>``) implements
+  image-space operations such as film response curves, bloom, or white
+  balancing. Films accept any number of post-processing filters and apply them
+  in sequence when developing the image. Pass ``postprocess=False`` to
+  :py:func:`mi.render() <mitsuba.render>`, :py:meth:`Film.develop()
+  <mitsuba.Film.develop>`, or :py:meth:`Film.bitmap() <mitsuba.Film.bitmap>` to
+  obtain the unprocessed image.
+  (commit `c1a1b6 <https://github.com/mitsuba-renderer/mitsuba3/commit/c1a1b63e448af55adc955b1610a282ae214bf5f5>`__).
+
+- **Integrators**:
+
+  - The :ref:`path <integrator-path>`, :ref:`volpath <integrator-volpath>`, and
+    :ref:`volpathmis <integrator-volpathmis>` integrators accept
+    ``clamp_direct`` and ``clamp_indirect`` parameters that limit the magnitude
+    of path contributions. This suppresses fireflies at the cost of some energy
+    loss.
+    (commit `38973e <https://github.com/mitsuba-renderer/mitsuba3/commit/38973ed6fffa5940c14d977968bb6f0c9c0b0602>`__).
+
+  - The :ref:`aov <integrator-aov>` integrator evaluates nested integrators and
+    AOVs along the same camera rays, which removes spurious noise when using
+    reconstruction filters other than the box filter. It also no longer renders
+    the RGB image twice.
+    (PR `#1921 <https://github.com/mitsuba-renderer/mitsuba3/pull/1921>`__,
+    commit `3ca502 <https://github.com/mitsuba-renderer/mitsuba3/commit/3ca5026021f7809ecc59d7eee2623691d73eef04>`__,
+    contributed by `Delio Vicini
+    <https://github.com/dvicini>`__).
+
+  - :py:meth:`Integrator.render() <mitsuba.Integrator.render>` accepts a
+    ``profile=True`` argument to log timing information.
+    (commit `b9f526 <https://github.com/mitsuba-renderer/mitsuba3/commit/b9f5267e5066e5805c8f31fd8a52c8663430093c>`__).
+
+  - Rendering with a box filter no longer needs a separate weight channel.
+    (commit `94d905 <https://github.com/mitsuba-renderer/mitsuba3/commit/94d905a1fbd0e4cbcfe9c1fb2640d52f1daecbb8>`__).
+
+- **Sensors**:
+
+  - All :ref:`sensors <sec-sensors>` accept a new ``jitter`` parameter. Setting it
+    to ``false`` sends camera rays through the pixel centers.
+    (commit `7fbedf <https://github.com/mitsuba-renderer/mitsuba3/commit/7fbedf812a5279f14f8725eb401c5ef837bf428f>`__).
+
+  - The :ref:`thinlens <sensor-thinlens>` sensor supports principal point
+    offsets like the :ref:`perspective <sensor-perspective>` sensor.
+    (commit `7757fd <https://github.com/mitsuba-renderer/mitsuba3/commit/7757fd689198618ca50d4e2ad92d5a4e8212d079>`__).
+
+- **Refractive BSDFs**. The :ref:`dielectric <bsdf-dielectric>`,
+  :ref:`roughdielectric <bsdf-roughdielectric>`, and :ref:`principled
+  <bsdf-principled>` BSDFs accept an ``eta_scale`` parameter. Set it to
+  ``false`` to disable the scaling of transmitted radiance by the squared ratio
+  of the refractive indices, which matches the behavior of several production
+  renderers.
+  (commit `99dbc4 <https://github.com/mitsuba-renderer/mitsuba3/commit/99dbc4f440ab0e4506904b362a054e20abe0c8f9>`__).
+
+- **Plugin packages**. Mitsuba automatically discovers installed Python
+  packages that declare an entry point in the ``mitsuba`` group and makes their
+  plugins available without an explicit import. See the :ref:`documentation
+  <sec-distributing-plugins>` for details.
+  (PR `#1943 <https://github.com/mitsuba-renderer/mitsuba3/pull/1943>`__).
+
+- **Bug fixes**:
+
+  - :ref:`principled <bsdf-principled>` BSDF: fixed the cosine factors and the
+    Fresnel term of the clearcoat lobe. The clearcoat highlight was previously
+    four times too bright at normal incidence and too dim at grazing angles,
+    which means that renderings using this lobe will change. The sheen lobe no
+    longer disappears when the diffuse lobe is inactive, sampled lobes report
+    the correct component index, and parameter updates handle ``eta=1``
+    correctly.
+    (PR `#1951 <https://github.com/mitsuba-renderer/mitsuba3/pull/1951>`__).
+
+  - :ref:`twosided <bsdf-twosided>` BSDF: fixed light leaks caused by shading
+    normals that are tilted away from the viewer.
+    (PR `#1969 <https://github.com/mitsuba-renderer/mitsuba3/pull/1969>`__,
+    commit `b35d14 <https://github.com/mitsuba-renderer/mitsuba3/commit/b35d146952b059b476d126d03ca7aa02297a43cc>`__,
+    contributed by `Mattéo Santini <https://github.com/matttsss>`__).
+
+  - :ref:`bumpmap <bsdf-bumpmap>` BSDF: fixed the orientation of the perturbed
+    shading frame.
+    (commit `ce9fa3 <https://github.com/mitsuba-renderer/mitsuba3/commit/ce9fa37acd769df57809a7ba8a765423aabfd3ef>`__).
+
+  - :ref:`bitmap <texture-bitmap>` texture: fixed the direction of the texture
+    gradient on non-square images with a rotated or sheared ``to_uv`` transform.
+    (commit `35412a <https://github.com/mitsuba-renderer/mitsuba3/commit/35412ae00b9f408ed94be5ac9b6918d58caa0e20>`__).
+
+  - :ref:`checkerboard <texture-checkerboard>` texture: made ``eval_1()``
+    consistent with ``eval_3()``.
+    (commit `ff27ba <https://github.com/mitsuba-renderer/mitsuba3/commit/ff27ba6a5319b5c05042050f42699cfbb27e851b>`__).
+
+  - :ref:`envmap <emitter-envmap>` emitter: updates of the ``scale`` parameter
+    are no longer ignored in frozen functions.
+    (PR `#1966 <https://github.com/mitsuba-renderer/mitsuba3/pull/1966>`__,
+    contributed by `Philippe Weier
+    <https://github.com/WeiPhil>`__).
+
+  - :ref:`bsplinecurve <shape-bsplinecurve>` shape: fixed out-of-bounds segment
+    indices when a frozen function is replayed with a different number of
+    segments, and disabled the end caps in the Metal backend.
+    (PR `#1928 <https://github.com/mitsuba-renderer/mitsuba3/pull/1928>`__,
+    contributed by
+    `Lukas Lipp <https://github.com/fknfilewalker>`__).
+
+  - Meshes and instances: fixed the shading normal partials :py:attr:`si.dn_du
+    <mitsuba.SurfaceInteraction3f.dn_du>` and :py:attr:`si.dn_dv
+    <mitsuba.SurfaceInteraction3f.dn_dv>`. Meshes also handle degenerate
+    interpolated normals and faces without UV area.
+    (PR `#1924 <https://github.com/mitsuba-renderer/mitsuba3/pull/1924>`__,
+    commits `1993fb <https://github.com/mitsuba-renderer/mitsuba3/commit/1993fbb98af3e5e0225e0929a3e7dbada9f4e697>`__,
+    `b4b837 <https://github.com/mitsuba-renderer/mitsuba3/commit/b4b8378b1698a4fefbdf439c4aebc6298abc3c8c>`__).
+
+  - :ref:`perspective <sensor-perspective>` sensor:
+    :py:meth:`projection_transform()
+    <mitsuba.ProjectiveCamera.projection_transform>` now accounts for the
+    principal point offset.
+    (commit `27fad8 <https://github.com/mitsuba-renderer/mitsuba3/commit/27fad8ee072b96aa9b99e142057ede86fb34ad36>`__).
+
+  - Differentiable integrators: fixed the weighting of AOVs in the forward and
+    backward passes.
+    (PR `#1926 <https://github.com/mitsuba-renderer/mitsuba3/pull/1926>`__,
+    contributed by `Lukas Lipp
+    <https://github.com/fknfilewalker>`__).
+
+  - :ref:`path <integrator-path>` integrator: BSDF evaluations are now masked on
+    the last bounce.
+    (PR `#2000 <https://github.com/mitsuba-renderer/mitsuba3/pull/2000>`__,
+    contributed by `Delio Vicini
+    <https://github.com/dvicini>`__).
+
+  - :py:class:`Bitmap <mitsuba.Bitmap>`: fixed invalid reads when detecting the
+    format of very short streams
+    (PR `#2002 <https://github.com/mitsuba-renderer/mitsuba3/pull/2002>`__,
+    contributed by `Delio Vicini
+    <https://github.com/dvicini>`__), and added support for construction from
+    read-only arrays
+    (PR `#1971 <https://github.com/mitsuba-renderer/mitsuba3/pull/1971>`__,
+    contributed by `Jérémy Riviere
+    <https://github.com/Poupine>`__). :py:meth:`Bitmap.write()
+    <mitsuba.Bitmap.write>` no longer truncates an existing file when the output
+    format is not recognized.
+    (commit `d6cbe7 <https://github.com/mitsuba-renderer/mitsuba3/commit/d6cbe74f7c44a3579d4de9991bc19895016816d1>`__).
+
+  - :py:class:`SceneParameters <mitsuba.SceneParameters>`: assigning a value
+    with a different shape is no longer mistaken for a redundant update.
+    (PR `#1955 <https://github.com/mitsuba-renderer/mitsuba3/pull/1955>`__,
+    contributed by `Delio Vicini <https://github.com/dvicini>`__).
+
+  - Fixed the Python bindings of :py:class:`BoundingSphere3f
+    <mitsuba.BoundingSphere3f>` and of ray intersections with bounding boxes.
+    (PRs `#1948 <https://github.com/mitsuba-renderer/mitsuba3/pull/1948>`__,
+    `#1949 <https://github.com/mitsuba-renderer/mitsuba3/pull/1949>`__,
+    contributed by `Delio Vicini <https://github.com/dvicini>`__).
+
+  - Scene loading: fixed race conditions in the file resolver, stack overflows,
+    and an excessive number of open files when loading large scenes in parallel.
+    ``<path>`` tags no longer affect scenes that are loaded subsequently, and
+    relocating a scene in place no longer destroys its input files.
+    (commits `2cc55d <https://github.com/mitsuba-renderer/mitsuba3/commit/2cc55d7e5180d09b7a7d6dbe1967a8043dc3ebec>`__,
+    `c594c2 <https://github.com/mitsuba-renderer/mitsuba3/commit/c594c2ae3570e9ebdd4f3c1b9451a6dbca2f9090>`__,
+    `7e4036 <https://github.com/mitsuba-renderer/mitsuba3/commit/7e4036609427039cf60128d65b6ed6b93d85c3fa>`__,
+    `dbfc6b <https://github.com/mitsuba-renderer/mitsuba3/commit/dbfc6bb1bff39fe66cfab1392fdb61928825308a>`__,
+    `a517c9 <https://github.com/mitsuba-renderer/mitsuba3/commit/a517c9fb483b58b25e886e99a0d5334227d85aea>`__).
+
+  - Embree: shape groups are now built at the same quality level as the
+    top-level scene.
+    (commit `aa0150 <https://github.com/mitsuba-renderer/mitsuba3/commit/aa01500f57770a4ef0b067693cae08b3e8a2ac73>`__).
 
 Mitsuba 3.9.1
 -------------
@@ -383,15 +819,6 @@ Mitsuba 3.9.1
   - The :ref:`disk <shape-disk>` shape reports ``si.uv = (r, phi/(2*pi))``. Its
     ``dp_dv`` was missing a factor of ``2*pi*r``, and ``eval_parameterization()``
     used a concentric instead of a polar map. (commit `e6d34f <https://github.com/mitsuba-renderer/mitsuba3/commit/e6d34f89d90f9363973e9a82c1fa626c1ede07ca>`__).
-
-- **Removed ray differentials**. The ``RayDifferential3f`` type,
-  ``Sensor.sample_ray_differential()``, the ``si.duv_dx`` and ``si.duv_dy``
-  fields along with ``si.compute_uv_partials()`` and ``si.has_uv_partials()``,
-  the ``BSDFFlags.NeedsDifferentials`` flag, and the ``duv_dx``/``duv_dy`` AOVs
-  are gone. No BSDF used the screen-space UV partials, and the extra rays
-  added cost to every sensor sample. ``SamplingIntegrator.sample()`` now
-  receives a plain ``Ray3f``, and ``si.bsdf()`` no longer takes a ray
-  argument.
 
 - Fixed a numerical issue in the :ref:`hair <bsdf-hair>` BSDF that could
   introduce NaNs. (commit `6e783e <https://github.com/mitsuba-renderer/mitsuba3/commit/6e783edb9729f16b15a3f01260ac3e39938fee79>`__).

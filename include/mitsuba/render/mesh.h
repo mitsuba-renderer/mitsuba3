@@ -292,6 +292,12 @@ public:
      * The operation is differentiable in the sense that derivatives propagate
      * between function parameters and the resulting mesh state.
      *
+     * The C++ interface has two further parameters. ``bbox`` provides the
+     * bounding box of the positions, if known. ``face_state_valid`` indicates
+     * that the fourth face word already holds the derived data (see
+     * ``update_face_state()``), which lets a mesh with usable records skip the
+     * kernel that recomputes it.
+     *
      * Args:
      *     layout: Describes the content of the vertex records.
      *
@@ -310,12 +316,6 @@ public:
      *
      *     normal_count: Number of normal groups. Only needed when ``normal_index`` is
      *         nonempty.
-     *
-     *     bbox: Bounding box of the positions, if known.
-     *
-     *     face_state_valid: Set when the fourth face word already holds the
-     *         derived data (see ``update_face_state()``), which lets a mesh
-     *         with usable records skip the kernel that recomputes it.
      */
     void from_packed(Layout layout,
                      const TensorXu32 &packed_faces,

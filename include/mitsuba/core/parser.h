@@ -213,15 +213,14 @@ struct MI_EXPORT_LIB ParserState {
  *
  * This function is variant-independent.
  *
- * In Python, the substitutions are given as keyword arguments, as in
+ * The ``params`` argument provides a list of parameter substitutions to apply.
+ * In Python, they are given as keyword arguments, as in
  * ``parse_file(config, filename, my_param='value')``.
  *
  * Args:
  *     config: Parser configuration options
  *
  *     filename: Path to the XML file to load
- *
- *     params: List of parameter substitutions to apply
  *
  * Returns:
  *     Parser state containing the scene graph
@@ -238,15 +237,14 @@ extern MI_EXPORT_LIB ParserState parse_file(
  * Similar to parse_file() but takes the XML content as a string. This function
  * is variant-independent.
  *
- * In Python, the substitutions are given as keyword arguments, as in
+ * The ``params`` argument provides a list of parameter substitutions to apply.
+ * In Python, they are given as keyword arguments, as in
  * ``parse_string(config, xml, my_param='value')``.
  *
  * Args:
  *     config: Parser configuration options
  *
  *     string: XML content to parse
- *
- *     params: List of parameter substitutions to apply
  *
  * Returns:
  *     Parser state containing the scene graph
