@@ -4,7 +4,7 @@ How to make a new release?
 1. Ensure that the most recent version of Mitsuba is checked out (including all
    submodules).
 
-2. Regenerate the documentation using the `mkoc`, `mkdoc-api` and `docstrings`
+2. Regenerate the documentation using the `mkdoc` and `docstrings`
    targets and commit the result. Do this with the following command in your
    build folder: ``ninja docstrings && ninja && ninja mkdoc``.
    Do this on a Linux box, with ``docs/requirement.txt`` installed (UV)
@@ -36,7 +36,7 @@ How to make a new release?
     citations.
 
 13. Regenerate the documentation again using the same command:
-   ``ninja docstrings && ninja && ninja mkdoc-api mkdoc``.
+   ``ninja docstrings && ninja && ninja mkdoc``.
 
 14. Commit: ``git commit -am "vX.Y.Z release"``
 

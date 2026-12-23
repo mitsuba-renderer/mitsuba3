@@ -13,7 +13,7 @@
 #define MI_VERSION_PATCH 0
 
 /// Pre-release suffix (e.g. ".dev1"), empty in actual releases
-#define MI_VERSION_DEV ".dev1"
+#define MI_VERSION_DEV ""
 
 #define MI_STRINGIFY(x) #x
 #define MI_TOSTRING(x)  MI_STRINGIFY(x)
@@ -25,7 +25,7 @@
     MI_TOSTRING(MI_VERSION_PATCH) MI_VERSION_DEV
 
 /// Year of the current release
-#define MI_YEAR "2024"
+#define MI_YEAR "2026"
 
 /// Authors list
 #define MI_AUTHORS "Realistic Graphics Lab, EPFL"

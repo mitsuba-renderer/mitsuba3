@@ -23,24 +23,18 @@
 #endif
 
 
-static const char *__doc_EmptySbtRecord = R"doc()doc";
-
-static const char *__doc_EmptySbtRecord_header = R"doc()doc";
-
 static const char *__doc_JitIsectBinding =
-R"doc(\brief Record read by a generated intersection callback
+R"doc(\brief Host-side record returned by \ref jit_isect_bind()
 
-On the LLVM backend, the record's address is the Embree geometry user
-pointer, and the thunk installed by the application calls
-<tt>((void (*)(const void *, int)) code)(args, mode)</tt> with the Embree
-callback arguments and mode 0 (intersect) or 1 (occluded).
+Dr.Jit allocates this record when binding a recorded intersection function
+to a geometry. The application keeps the returned pointer and passes it to
+\ref jit_isect_unbind() to release the binding and its captured-data block.
 
-On the CUDA backend, the intersection program reads its data block through
-the second field of the hit record data, which must be laid out as
-<tt>{ uint32_t application_id; void *data; }</tt>. Dr.Jit writes both the
-record header and that second field before each launch of a kernel that
-contains the function (see \ref jit_isect_bind()). Hits are reported with
-hit kind 0 and the two attributes.)doc";
+On LLVM, the application's Embree callback reads \c code from this record
+to invoke the compiled function, which in turn reads \c data. On CUDA and
+Metal, Dr.Jit copies the \c data pointer into a backend table read on-device.
+
+See \ref jit_isect_bind() for the backend setup required by the application.)doc";
 
 static const char *__doc_OptixAccelBufferSizes = R"doc()doc";
 
@@ -344,12 +338,6 @@ static const char *__doc_OptixDisplacementMicromapUsageCount_format = R"doc()doc
 
 static const char *__doc_OptixDisplacementMicromapUsageCount_subdivisionLevel = R"doc()doc";
 
-static const char *__doc_OptixHitGroupData = R"doc(Stores information about a `Shape` on the Optix side)doc";
-
-static const char *__doc_OptixHitGroupData_data = R"doc(Data block of the shape's recorded intersection routine (see jit_isect_bind()))doc";
-
-static const char *__doc_OptixHitGroupData_shape_registry_id = R"doc(Shape id in Dr.Jit's pointer registry)doc";
-
 static const char *__doc_OptixHitObjectField = R"doc()doc";
 
 static const char *__doc_OptixImage2D = R"doc()doc";
@@ -570,14 +558,6 @@ static const char *__doc_OptixShaderBindingTable_raygenRecord = R"doc()doc";
 
 static const char *__doc_RTCSceneTy = R"doc(Forward-declare Embree's opaque scene type and Dr.Jit's binding record.)doc";
 
-static const char *__doc_SbtRecord = R"doc()doc";
-
-static const char *__doc_SbtRecord_SbtRecord = R"doc()doc";
-
-static const char *__doc_SbtRecord_data = R"doc()doc";
-
-static const char *__doc_SbtRecord_header = R"doc()doc";
-
 static const char *__doc_drjit_operator_lshift = R"doc(Prints the canonical representation of a ``PCG32`` object.)doc";
 
 static const char *__doc_mitsuba_AdjointIntegrator =
@@ -649,9 +629,8 @@ R"doc(Animated transformation
 This class stores a sequence of keyframes and interpolates between them
 using linear interpolation for scale and translation and spherical linear
 interpolation for rotation. Keyframes are stored in decomposed form, which
-cannot express shear. Transformations with more than one keyframe must
-therefore be free of shear. Constant (single-keyframe) transformations are
-exempt, since they are evaluated as a plain matrix.
+cannot express shear. An animation has at least two keyframes. Objects with
+a constant transformation store it as a plain matrix instead.
 
 `traverse` exposes the keyframes as four tensors.
 
@@ -674,12 +653,8 @@ exempt, since they are evaluated as a plain matrix.
      - ``(N, 3)``
      - Translations
 
-The tensors share one buffer and must agree on ``N``. Changing the number
-of keyframes therefore requires updating all four together.
-
-A single-keyframe transformation also exposes a 4x4 matrix under its
-parent's parameter name (e.g. ``"to_world"``). Evaluation uses this matrix,
-which takes precedence when written alongside the component views.)doc";
+The tensors must agree on ``N``. Changing the number of keyframes therefore
+requires updating all four together.)doc";
 
 static const char *__doc_mitsuba_AnimatedTransform_2 = R"doc()doc";
 
@@ -691,11 +666,7 @@ static const char *__doc_mitsuba_AnimatedTransform_5 = R"doc()doc";
 
 static const char *__doc_mitsuba_AnimatedTransform_6 = R"doc()doc";
 
-static const char *__doc_mitsuba_AnimatedTransform_AnimatedTransform = R"doc(Create a transformation with a single identity keyframe)doc";
-
-static const char *__doc_mitsuba_AnimatedTransform_AnimatedTransform_2 = R"doc(Initialize from a constant transformation)doc";
-
-static const char *__doc_mitsuba_AnimatedTransform_AnimatedTransform_3 = R"doc(Initialize from a vector of time values and keyframes)doc";
+static const char *__doc_mitsuba_AnimatedTransform_AnimatedTransform = R"doc(Initialize from a vector of time values and keyframes)doc";
 
 static const char *__doc_mitsuba_AnimatedTransform_Keyframe = R"doc(Decomposed scale, rotation, and translation of a keyframe.)doc";
 
@@ -705,104 +676,70 @@ static const char *__doc_mitsuba_AnimatedTransform_Keyframe_S = R"doc()doc";
 
 static const char *__doc_mitsuba_AnimatedTransform_Keyframe_T = R"doc()doc";
 
-static const char *__doc_mitsuba_AnimatedTransform_Keyframe_pack =
-R"doc(Write ``time`` and the components into ``out``, which must have room for
-``KeyframeStride`` floats)doc";
-
-static const char *__doc_mitsuba_AnimatedTransform_Keyframe_to_string = R"doc()doc";
-
-static const char *__doc_mitsuba_AnimatedTransform_add_keyframe = R"doc()doc";
-
-static const char *__doc_mitsuba_AnimatedTransform_build_views =
-R"doc(Point the ``times``/``scale``/``rotation``/``translation`` views at the
-current contents of ``m_data``)doc";
-
 static const char *__doc_mitsuba_AnimatedTransform_class_name = R"doc()doc";
 
-static const char *__doc_mitsuba_AnimatedTransform_ensure_uniform_keyframes =
-R"doc(Raise an exception if the keyframes are not uniformly spaced in time.)doc";
+static const char *__doc_mitsuba_AnimatedTransform_download =
+R"doc(Read the (possibly user-written) keyframe tensors, validating that
+they agree on the number of keyframes)doc";
+
+static const char *__doc_mitsuba_AnimatedTransform_ensure_uniform_keyframes = R"doc(Raise an exception if the keyframes are not uniformly spaced in time.)doc";
 
 static const char *__doc_mitsuba_AnimatedTransform_eval =
 R"doc(Evaluate the transformation at a specific time
 
-Interpolate keyframes from the device buffer. Times outside the range
-returned by `get_time_bounds` are clamped to the first or last keyframe.)doc";
+Interpolate keyframes from the device tensors. Times outside the
+keyframe range are clamped to the first or last keyframe.)doc";
 
 static const char *__doc_mitsuba_AnimatedTransform_eval_scalar =
 R"doc(Scalar evaluation of the transformation
 
 Version of `eval` that reads the host-side keyframe list.)doc";
 
+static const char *__doc_mitsuba_AnimatedTransform_from_properties =
+R"doc(Look up a transformation parameter that may be animated
+
+Returns a pair containing a constant transformation and an animation.
+If the parameter ``name`` holds an animation, the pair contains the
+identity and the animation. Otherwise, it contains the constant
+transformation (or the identity, if the parameter is missing) and
+``nullptr``.)doc";
+
 static const char *__doc_mitsuba_AnimatedTransform_get_spatial_bounds =
 R"doc(Approximate the swept bounds of ``bbox`` by sampling the transformation
 at regular intervals and at every keyframe. These bounds may not be
 conservative for nonlinear motion.)doc";
 
-static const char *__doc_mitsuba_AnimatedTransform_get_time_bounds = R"doc(Return the time bounds of the animated transform.)doc";
-
-static const char *__doc_mitsuba_AnimatedTransform_get_translation_bounds =
-R"doc(Return the bounding box of the translation component of the animated
-transform.)doc";
-
 static const char *__doc_mitsuba_AnimatedTransform_has_scale = R"doc(Check if any keyframe has a scale component different from 1.)doc";
-
-static const char *__doc_mitsuba_AnimatedTransform_has_shear =
-R"doc(Check for shear, which is only supported by single-keyframe transforms.)doc";
-
-static const char *__doc_mitsuba_AnimatedTransform_initialize = R"doc(Initialize keyframe storage and validate the animation.)doc";
-
-static const char *__doc_mitsuba_AnimatedTransform_is_animated = R"doc(Check if the transformation is animated)doc";
-
-static const char *__doc_mitsuba_AnimatedTransform_keyframe_count = R"doc(Returns the number of key frames.)doc";
 
 static const char *__doc_mitsuba_AnimatedTransform_keyframes = R"doc(Return the host-side keyframes of the animated transform.)doc";
 
-static const char *__doc_mitsuba_AnimatedTransform_m_data =
-R"doc(Packed device copy of ``m_keyframes`` (see `Keyframe::pack`), used by `eval`)doc";
-
-static const char *__doc_mitsuba_AnimatedTransform_m_has_shear =
-R"doc(Set when a keyframe transformation contained shear, which the
-decomposition above cannot represent (see `has_shear`))doc";
+static const char *__doc_mitsuba_AnimatedTransform_m_keyframe_count = R"doc(Opaque number of keyframes, so that it is not baked into frozen kernels)doc";
 
 static const char *__doc_mitsuba_AnimatedTransform_m_keyframes = R"doc(Host-side keyframes, used by `eval_scalar` and `keyframes`)doc";
 
-static const char *__doc_mitsuba_AnimatedTransform_m_rotation = R"doc(Writable views into ``m_data``, see the class documentation)doc";
+static const char *__doc_mitsuba_AnimatedTransform_m_rotation = R"doc(Device-side keyframes used by `eval`, see the class documentation)doc";
 
-static const char *__doc_mitsuba_AnimatedTransform_m_scale = R"doc(Writable views into ``m_data``, see the class documentation)doc";
+static const char *__doc_mitsuba_AnimatedTransform_m_scale = R"doc(Device-side keyframes used by `eval`, see the class documentation)doc";
 
-static const char *__doc_mitsuba_AnimatedTransform_m_times = R"doc(Writable views into ``m_data``, see the class documentation)doc";
+static const char *__doc_mitsuba_AnimatedTransform_m_times = R"doc(Device-side keyframes used by `eval`, see the class documentation)doc";
 
-static const char *__doc_mitsuba_AnimatedTransform_m_transform = R"doc(Matrix form of a single-keyframe transformation)doc";
-
-static const char *__doc_mitsuba_AnimatedTransform_m_translation = R"doc(Writable views into ``m_data``, see the class documentation)doc";
-
-static const char *__doc_mitsuba_AnimatedTransform_make_transform_opaque =
-R"doc(Make the single-keyframe matrix opaque to prevent its values from being
-baked into JIT kernels.)doc";
-
-static const char *__doc_mitsuba_AnimatedTransform_operator_eq = R"doc(Equality comparison operator)doc";
-
-static const char *__doc_mitsuba_AnimatedTransform_operator_ne = R"doc(Inequality comparison operator)doc";
-
-static const char *__doc_mitsuba_AnimatedTransform_pack_data = R"doc(Repack ``m_data`` from the host-side ``m_keyframes``)doc";
-
-static const char *__doc_mitsuba_AnimatedTransform_pack_views =
-R"doc(Rebuild ``m_data`` from the (user-written) views, validating that they
-agree on the number of keyframes)doc";
+static const char *__doc_mitsuba_AnimatedTransform_m_translation = R"doc(Device-side keyframes used by `eval`, see the class documentation)doc";
 
 static const char *__doc_mitsuba_AnimatedTransform_parameters_changed = R"doc()doc";
 
-static const char *__doc_mitsuba_AnimatedTransform_parameters_grad_enabled =
-R"doc(Check whether gradients are enabled on the evaluated representation,
-either the single-keyframe matrix or the packed keyframe buffer.)doc";
-
 static const char *__doc_mitsuba_AnimatedTransform_to_string = R"doc()doc";
+
+static const char *__doc_mitsuba_AnimatedTransform_transform_string =
+R"doc(Return a string representation of ``anim``, or of the constant
+transformation ``trafo`` if ``anim`` is ``nullptr``)doc";
 
 static const char *__doc_mitsuba_AnimatedTransform_traverse = R"doc()doc";
 
 static const char *__doc_mitsuba_AnimatedTransform_traverse_cb = R"doc()doc";
 
-static const char *__doc_mitsuba_AnimatedTransform_unpack_data = R"doc(Rebuild the host-side ``m_keyframes`` from ``m_data``)doc";
+static const char *__doc_mitsuba_AnimatedTransform_upload =
+R"doc(Sort and validate ``keyframes``, keep adjacent quaternions in the same
+hemisphere, and store them in ``m_keyframes`` and the keyframe tensors)doc";
 
 static const char *__doc_mitsuba_Any =
 R"doc(Type-erased storage for arbitrary objects
@@ -1059,14 +996,32 @@ structure is to efficiently return multiple such properties in one
 operation. The three albedo fields split the directional albedo for the
 incident direction `si.wi`, and their sum is at most one.)doc";
 
+static const char *__doc_mitsuba_BSDFFeatures_2 = R"doc()doc";
+
 static const char *__doc_mitsuba_BSDFFeatures_BSDFFeatures = R"doc()doc";
 
 static const char *__doc_mitsuba_BSDFFeatures_BSDFFeatures_2 = R"doc()doc";
+
+static const char *__doc_mitsuba_BSDFFeatures_BSDFFeatures_3 = R"doc()doc";
+
+static const char *__doc_mitsuba_BSDFFeatures_BSDFFeatures_4 = R"doc()doc";
 
 static const char *__doc_mitsuba_BSDFFeatures_diffuse_albedo =
 R"doc(Fraction of the light arriving from `si.wi` that the diffuse lobes
 scatter, including diffuse transmission. It accounts for the energy
 that a coating on top of the diffuse layer reflects or absorbs.)doc";
+
+static const char *__doc_mitsuba_BSDFFeatures_fields = R"doc()doc";
+
+static const char *__doc_mitsuba_BSDFFeatures_fields_2 = R"doc()doc";
+
+static const char *__doc_mitsuba_BSDFFeatures_labels = R"doc()doc";
+
+static const char *__doc_mitsuba_BSDFFeatures_name = R"doc()doc";
+
+static const char *__doc_mitsuba_BSDFFeatures_operator_assign = R"doc()doc";
+
+static const char *__doc_mitsuba_BSDFFeatures_operator_assign_2 = R"doc()doc";
 
 static const char *__doc_mitsuba_BSDFFeatures_roughness =
 R"doc(Beckmann-equivalent roughness of the specular reflection and
@@ -1274,6 +1229,17 @@ Args:
 Returns:
     A trichromatic intensity or reflectance value)doc";
 
+static const char *__doc_mitsuba_BSDF_eval_features =
+R"doc(Summarize the appearance of the material for a denoiser
+
+This function provides all information needed by the feature pass of
+a denoiser like OIDN or DLSS in one call. See \ref BSDFFeatures for
+the meaning of the individual fields.
+
+Args:
+    si: A surface interaction data structure describing the underlying
+        surface position.)doc";
+
 static const char *__doc_mitsuba_BSDF_eval_null =
 R"doc(Evaluate un-scattered transmission component of the BSDF
 
@@ -1342,17 +1308,6 @@ Args:
 
     sample2: A uniformly distributed sample on :math:`[0,1]^2`. It is
         used to generate the sampled direction.)doc";
-
-static const char *__doc_mitsuba_BSDF_eval_features =
-R"doc(Summarize the appearance of the material for a denoiser
-
-This function provides all information needed by the feature pass of
-a denoiser like OIDN or DLSS in one call. See BSDFFeatures for the
-meaning of the individual fields.
-
-Args:
-    si: A surface interaction data structure describing the underlying
-        surface position.)doc";
 
 static const char *__doc_mitsuba_BSDF_flags = R"doc(Flags for all components combined.)doc";
 
@@ -1463,6 +1418,8 @@ Args:
 
 Returns:
     The collapsed dataset interpolated linearly)doc";
+
+static const char *__doc_mitsuba_BaseSunskyEmitter_bounds = R"doc()doc";
 
 static const char *__doc_mitsuba_BaseSunskyEmitter_compute_pdfs =
 R"doc(Computes the PDFs of the sky and sun for the given local direction
@@ -1664,7 +1621,7 @@ Args:
     tensor_name: Name of the tensor to extract
 
 Template Args:
-    FileTensor: Tensor and type stored in the file
+    FileScalar: Component type stored in the file
 
 Returns:
     The queried tensor)doc";
@@ -1676,6 +1633,8 @@ static const char *__doc_mitsuba_BaseSunskyEmitter_m_albedo_tex = R"doc()doc";
 static const char *__doc_mitsuba_BaseSunskyEmitter_m_bsphere = R"doc()doc";
 
 static const char *__doc_mitsuba_BaseSunskyEmitter_m_complex_sun = R"doc()doc";
+
+static const char *__doc_mitsuba_BaseSunskyEmitter_m_irradiance_estimate = R"doc(Luminance of the sky and sun irradiance, set by the subclasses)doc";
 
 static const char *__doc_mitsuba_BaseSunskyEmitter_m_sampling_params = R"doc()doc";
 
@@ -1761,6 +1720,8 @@ Returns:
 static const char *__doc_mitsuba_BaseSunskyEmitter_to_string = R"doc()doc";
 
 static const char *__doc_mitsuba_BaseSunskyEmitter_traverse = R"doc()doc";
+
+static const char *__doc_mitsuba_BaseSunskyEmitter_traverse_cb = R"doc()doc";
 
 static const char *__doc_mitsuba_Bitmap =
 R"doc(General-purpose bitmap class with read and write support
@@ -2083,6 +2044,13 @@ static const char *__doc_mitsuba_Bitmap_pixel_count = R"doc(Return the total num
 
 static const char *__doc_mitsuba_Bitmap_pixel_format = R"doc(Return the pixel format of this bitmap)doc";
 
+static const char *__doc_mitsuba_Bitmap_pixel_format_from_channels =
+R"doc(\brief Return the pixel format described by a set of channel names
+
+The order of the names does not matter. Names that don't spell out
+one of the color formats (e.g. ``R``, ``G``, ``B``, ``A``) yield
+``PixelFormat::MultiChannel``.)doc";
+
 static const char *__doc_mitsuba_Bitmap_premultiplied_alpha = R"doc(Return whether the bitmap uses premultiplied alpha)doc";
 
 static const char *__doc_mitsuba_Bitmap_read = R"doc(Read a file from a stream)doc";
@@ -2162,13 +2130,6 @@ static const char *__doc_mitsuba_Bitmap_set_premultiplied_alpha = R"doc(Specify 
 static const char *__doc_mitsuba_Bitmap_set_srgb_gamma = R"doc(Specify whether the bitmap uses an sRGB gamma encoding)doc";
 
 static const char *__doc_mitsuba_Bitmap_size = R"doc(Return the bitmap dimensions in pixels)doc";
-
-static const char *__doc_mitsuba_Bitmap_pixel_format_from_channels =
-R"doc(Return the pixel format described by a set of channel names
-
-The order of the names does not matter. Names that don't spell out one of
-the color formats (e.g. ``R``, ``G``, ``B``, ``A``) yield
-``PixelFormat::MultiChannel``.)doc";
 
 static const char *__doc_mitsuba_Bitmap_split =
 R"doc(Split an multi-channel image buffer (e.g. from an OpenEXR image
@@ -3781,6 +3742,12 @@ static const char *__doc_mitsuba_EmbreeAccel_labels = R"doc()doc";
 
 static const char *__doc_mitsuba_EmbreeAccel_name = R"doc()doc";
 
+static const char *__doc_mitsuba_EmbreeAccel_normalize_ray_time =
+R"doc(Map a ray time onto Embree's ``[0, 1]`` interval
+
+Clamp times outside the combined range of all animated instances
+to the nearest boundary.)doc";
+
 static const char *__doc_mitsuba_EmbreeAccel_occlude_func_ptr = R"doc(Width-specialized Embree any-hit (shadow ray) entry point)doc";
 
 static const char *__doc_mitsuba_EmbreeAccel_occlude_handle = R"doc(Freeze-visible handle wrapping ``occlude_func_ptr``)doc";
@@ -3805,17 +3772,31 @@ static const char *__doc_mitsuba_EmbreeAccel_static_initialization = R"doc()doc"
 
 static const char *__doc_mitsuba_EmbreeAccel_static_shutdown = R"doc()doc";
 
-static const char *__doc_mitsuba_EmbreeSceneState =
-R"doc(Native state of a JIT variant's Embree scene. It outlives the accel object:
-ray tracing calls that were recorded but not yet launched keep the scene
-handle alive, and the state is released through the handle's free callback
-(see ``EmbreeAccel::release()``).)doc";
+static const char *__doc_mitsuba_EmbreeAccel_time_max = R"doc()doc";
+
+static const char *__doc_mitsuba_EmbreeAccel_time_min =
+R"doc(Scene-wide keyframe bounds used to normalize ray and keyframe times
+to Embree's ``[0, 1]`` interval.)doc";
+
+static const char *__doc_mitsuba_EmbreeSceneState = R"doc()doc";
 
 static const char *__doc_mitsuba_EmbreeSceneState_isect_bindings = R"doc(Recorded intersection function bindings of the custom shapes)doc";
 
 static const char *__doc_mitsuba_EmbreeSceneState_scene = R"doc()doc";
 
 static const char *__doc_mitsuba_Emitter = R"doc()doc";
+
+static const char *__doc_mitsuba_Emitter_2 = R"doc()doc";
+
+static const char *__doc_mitsuba_Emitter_3 = R"doc()doc";
+
+static const char *__doc_mitsuba_Emitter_4 = R"doc()doc";
+
+static const char *__doc_mitsuba_Emitter_5 = R"doc()doc";
+
+static const char *__doc_mitsuba_Emitter_6 = R"doc()doc";
+
+static const char *__doc_mitsuba_Emitter_7 = R"doc()doc";
 
 static const char *__doc_mitsuba_EmitterBounds =
 R"doc(Summary of an emitter for emitter selection
@@ -3853,18 +3834,6 @@ R"doc(Bound on the angle between any emitter normal and ``axis``, in radians
 
 Point emitters specify :math:`\pi` and spot emitters :math:`0`.)doc";
 
-static const char *__doc_mitsuba_Emitter_2 = R"doc()doc";
-
-static const char *__doc_mitsuba_Emitter_3 = R"doc()doc";
-
-static const char *__doc_mitsuba_Emitter_4 = R"doc()doc";
-
-static const char *__doc_mitsuba_Emitter_5 = R"doc()doc";
-
-static const char *__doc_mitsuba_Emitter_6 = R"doc()doc";
-
-static const char *__doc_mitsuba_Emitter_7 = R"doc()doc";
-
 static const char *__doc_mitsuba_EmitterFlags = R"doc(This list of flags is used to classify the different types of emitters.)doc";
 
 static const char *__doc_mitsuba_EmitterFlags_Delta = R"doc(Delta function in either position or direction)doc";
@@ -3875,20 +3844,119 @@ static const char *__doc_mitsuba_EmitterFlags_DeltaPosition = R"doc(The emitter 
 
 static const char *__doc_mitsuba_EmitterFlags_Empty = R"doc(No flags set (default value))doc";
 
-static const char *__doc_mitsuba_EmitterFlags_Infinite = R"doc(The emitter is placed at infinity (e.g. environment maps))doc";
+static const char *__doc_mitsuba_EmitterFlags_Infinite = R"doc(The emitter is placed at infinity (i.e., it is an environment map))doc";
 
 static const char *__doc_mitsuba_EmitterFlags_Invisible = R"doc(The emitter is hidden from directly visible (camera) rays.)doc";
 
 static const char *__doc_mitsuba_EmitterFlags_Portal = R"doc(Light portal (see ``Scene::portals()``), does not emit anything itself)doc";
 
+static const char *__doc_mitsuba_EmitterFlags_SamplesTexture =
+R"doc(The emitter importance samples a texture and maps the result onto
+the shape through ``Shape::eval_parameterization()``.)doc";
+
 static const char *__doc_mitsuba_EmitterFlags_SpatiallyVarying = R"doc(The emission depends on the UV coordinates)doc";
 
-static const char *__doc_mitsuba_EmitterFlags_Surface = R"doc(The emitter is attached to a surface (e.g. area emitters))doc";
+static const char *__doc_mitsuba_EmitterFlags_Surface = R"doc(The emitter is attached to a surface (i.e., it is an area emitter))doc";
 
-static const char *__doc_mitsuba_EmitterFlags_SamplesTexture =
-R"doc(The emitter importance samples its texture and maps the result onto
-the shape through ``Shape::eval_parameterization()``, which meshes must
-prepare for)doc";
+static const char *__doc_mitsuba_EmitterTree =
+R"doc(Emitter tree for importance sampling of many emitters
+
+This class provides an adaptive importance sampling strategy that organizes
+emitters of finite extent into a hierarchy following Conty and Kulla (2018).
+
+Hierarchy construction leverages the positional, angular, and energy-related
+bounds that specific emitters expose via `Emitter.bounds()`. Sampling
+descends from the root to a leaf. At each level, it chooses a child with a
+probability proportional to an estimate of the child's contribution to the
+reference point. One key difference to the original paper is that the
+traversal scheme is based on the average rather than the largest possible
+node contribution.
+
+Infinite emitters are not part of the hierarchy. Sampling first chooses
+between the hierarchy and the individual infinite emitters. This choice
+weighs the root of the hierarchy against the irradiance estimate of each
+infinite emitter (see `EmitterBounds.energy`). The tree has no
+information about the visibility of infinite emitters, which can be fully
+occluded in an interior. Their combined weight is therefore limited to that
+of the root. The sampling weights of the infinite emitters scale their
+weights after this step. Light portals do not affect the choice.
+
+The nodes are stored in an array of 32-byte records (see `Node`). The root
+occupies the first slot. Every inner node references a group of 8
+consecutive slots that collapses 3 levels of a binary hierarchy. Unused
+slots of a group have zero intensity. Every emitter in the tree stores the
+path to its leaf (see `Emitter.emitter_tree_code()`), which is needed to
+evaluate the probability of sampling it.)doc";
+
+static const char *__doc_mitsuba_EmitterTree_2 = R"doc()doc";
+
+static const char *__doc_mitsuba_EmitterTree_3 = R"doc()doc";
+
+static const char *__doc_mitsuba_EmitterTree_4 = R"doc()doc";
+
+static const char *__doc_mitsuba_EmitterTree_5 = R"doc()doc";
+
+static const char *__doc_mitsuba_EmitterTree_6 = R"doc()doc";
+
+static const char *__doc_mitsuba_EmitterTree_7 = R"doc()doc";
+
+static const char *__doc_mitsuba_EmitterTree_EmitterTree = R"doc(Build the tree and assign the emitters' path codes)doc";
+
+static const char *__doc_mitsuba_EmitterTree_Weights = R"doc(Selection weights of the tree root and of the infinite emitters)doc";
+
+static const char *__doc_mitsuba_EmitterTree_Weights_infinite = R"doc(Weight of each infinite emitter)doc";
+
+static const char *__doc_mitsuba_EmitterTree_Weights_total = R"doc(Sum of all weights)doc";
+
+static const char *__doc_mitsuba_EmitterTree_Weights_tree = R"doc(Weight of the tree root)doc";
+
+static const char *__doc_mitsuba_EmitterTree_class_name = R"doc()doc";
+
+static const char *__doc_mitsuba_EmitterTree_descend =
+R"doc(Descend from the root to a leaf and return the index of its emitter
+
+When sampling, ``aux`` is a uniform variate that chooses a child at
+each level and is then rescaled for reuse. The method multiplies
+``value`` by the inverse probability of the sampled path. When
+replaying, ``aux`` is a path code (see `Emitter.emitter_tree_code()`).
+The method follows this path and multiplies ``value`` by its
+probability.)doc";
+
+static const char *__doc_mitsuba_EmitterTree_m_emitters = R"doc(Emitter stored in each leaf)doc";
+
+static const char *__doc_mitsuba_EmitterTree_m_infinite_emitters = R"doc(Infinite emitters with nonzero sampling weight)doc";
+
+static const char *__doc_mitsuba_EmitterTree_m_infinite_records =
+R"doc(Eight floats per infinite emitter. They hold the emission axis, the
+irradiance and the sampling weight, padded to a power of two for
+packet gathers.)doc";
+
+static const char *__doc_mitsuba_EmitterTree_m_nodes = R"doc(Packed emitter tree nodes)doc";
+
+static const char *__doc_mitsuba_EmitterTree_node_weight = R"doc(Weight of an emitter tree node for a receiver at ``p`` with normal ``n``)doc";
+
+static const char *__doc_mitsuba_EmitterTree_pdf_direction = R"doc(See `Scene.pdf_emitter_direction()`)doc";
+
+static const char *__doc_mitsuba_EmitterTree_pdf_emitter =
+R"doc(Probability that `sample_emitter()` chooses ``emitter`` for the
+receiver at ``ref``)doc";
+
+static const char *__doc_mitsuba_EmitterTree_sample_direction = R"doc(See `Scene.sample_emitter_direction()`)doc";
+
+static const char *__doc_mitsuba_EmitterTree_sample_emitter =
+R"doc(Sample an emitter for the receiver at ``ref``
+
+Returns the emitter, the reciprocal of its sampling probability, and
+the sample rescaled for reuse. The emitter is null and the weight is
+zero when no emitter can contribute.)doc";
+
+static const char *__doc_mitsuba_EmitterTree_traverse_cb = R"doc()doc";
+
+static const char *__doc_mitsuba_EmitterTree_traverse_cb_fields = R"doc()doc";
+
+static const char *__doc_mitsuba_EmitterTree_weights =
+R"doc(Selection weights of the tree root and of the infinite emitters
+for a receiver at ``p`` with normal ``n``)doc";
 
 static const char *__doc_mitsuba_Emitter_Emitter = R"doc(This is both a class and the base of various Mitsuba plugins)doc";
 
@@ -3903,12 +3971,6 @@ static const char *__doc_mitsuba_Emitter_class_name = R"doc()doc";
 
 static const char *__doc_mitsuba_Emitter_dirty = R"doc(Return whether the emitter parameters have changed)doc";
 
-static const char *__doc_mitsuba_Emitter_flags = R"doc(Return the complete set of emitter flags)doc";
-
-static const char *__doc_mitsuba_Emitter_is_environment = R"doc(Is this an environment map light emitter?)doc";
-
-static const char *__doc_mitsuba_Emitter_is_portal = R"doc(Is this a light portal? (see ``Scene::portals()``))doc";
-
 static const char *__doc_mitsuba_Emitter_emitter_tree_code =
 R"doc(Return an encoding of the emitter's position within the 8-ary emitter
 tree of the scene
@@ -3917,7 +3979,15 @@ The code stores the path from the root to the leaf using 3 bits per
 branch, starting from the lowest bits. A set bit follows the last
 branch. The code is zero when the emitter is not part of a tree.)doc";
 
+static const char *__doc_mitsuba_Emitter_flags = R"doc(Return the complete set of emitter flags)doc";
+
+static const char *__doc_mitsuba_Emitter_is_environment = R"doc(Is this an environment map light emitter?)doc";
+
+static const char *__doc_mitsuba_Emitter_is_portal = R"doc(Is this a light portal? (see ``Scene::portals()``))doc";
+
 static const char *__doc_mitsuba_Emitter_m_dirty = R"doc(True if the emitter's parameters have changed)doc";
+
+static const char *__doc_mitsuba_Emitter_m_emitter_tree_code = R"doc(Path code within the scene's emitter tree (see `emitter_tree_code()`))doc";
 
 static const char *__doc_mitsuba_Emitter_m_flags = R"doc(Combined flags for all properties of this emitter.)doc";
 
@@ -4061,6 +4131,8 @@ static const char *__doc_mitsuba_Endpoint_m_shape = R"doc()doc";
 
 static const char *__doc_mitsuba_Endpoint_m_to_world = R"doc()doc";
 
+static const char *__doc_mitsuba_Endpoint_m_to_world_anim = R"doc()doc";
+
 static const char *__doc_mitsuba_Endpoint_medium = R"doc(Return a pointer to the `Medium` that surrounds the emitter)doc";
 
 static const char *__doc_mitsuba_Endpoint_medium_2 = R"doc(Return a pointer to the `Medium` that surrounds the emitter (const version))doc";
@@ -4112,6 +4184,10 @@ Args:
 
 Returns:
     The corresponding sampling density per wavelength (units of 1/nm).)doc";
+
+static const char *__doc_mitsuba_Endpoint_position_bounds =
+R"doc(Return the bounding box of the endpoint's position, which covers all
+keyframes of an animated ``to_world`` transformation)doc";
 
 static const char *__doc_mitsuba_Endpoint_sample_direction =
 R"doc(Given a reference point in the scene, sample a direction from the
@@ -4242,17 +4318,23 @@ static const char *__doc_mitsuba_Endpoint_traverse_cb = R"doc()doc";
 
 static const char *__doc_mitsuba_Endpoint_traverse_cb_fields = R"doc()doc";
 
+static const char *__doc_mitsuba_Endpoint_traverse_world_transform = R"doc(Expose the constant or animated ``to_world`` transformation)doc";
+
+static const char *__doc_mitsuba_Endpoint_world_transform = R"doc(Return the local-to-world transformation at ``time``)doc";
+
 static const char *__doc_mitsuba_Endpoint_world_transform_anim =
 R"doc(Return the animated local-to-world transformation, or ``nullptr`` if
 it is constant)doc";
-
-static const char *__doc_mitsuba_Endpoint_world_transform = R"doc(Return the local-to-world transformation at ``time``)doc";
 
 static const char *__doc_mitsuba_Endpoint_world_transform_scalar =
 R"doc(Return the scalar local-to-world transformation at ``time``
 
 This mirrors `world_transform` using host-side data, avoiding a wait
 for queued device work.)doc";
+
+static const char *__doc_mitsuba_Endpoint_world_transform_string =
+R"doc(Return a string representation of the constant or animated
+``to_world`` transformation)doc";
 
 static const char *__doc_mitsuba_FileResolver =
 R"doc(Simple class for resolving paths on Linux/Windows/Mac OS
@@ -4384,13 +4466,12 @@ R"doc(Abstract film base class - used to store samples generated by `Integrator`
 implementations.
 
 Each sample contributes to nearby pixels according to the film's
-reconstruction filter. With randomly placed samples, the total filter
-weight received by a pixel fluctuates. Dividing by a fixed normalization
-constant would therefore produce noise even in trivial scenes, such as a
-flat surface lit by a point light. The film instead accumulates the filter
-weights along with the samples and divides by their sum when developing the
-image. This removes the noise at the cost of a small bias that vanishes as
-the sample count increases, i.e., the estimate is consistent.
+reconstruction filter. With randomly placed samples, the total filter weight
+received by a pixel varies, which introduces noise even in trivial scenes,
+such as a flat surface lit by a point light. The film therefore accumulates
+filter weights into a weight channel and divides by their sum when developing
+the image. This removes the noise at the cost of a small bias that vanishes
+as the sample count increases, i.e., the estimate is consistent.
 
 The developed image consists of the film's *base channels* (e.g. ``R``,
 ``G``, ``B``, and optionally ``A``) followed by the arbitrary output
@@ -4435,6 +4516,13 @@ the filter border when \ref sample_border() is set))doc";
 static const char *__doc_mitsuba_Film_LaunchParams_width_shift =
 R"doc(``dr::divisor`` constants for the row width (crop width plus twice
 the filter border when \ref sample_border() is set))doc";
+
+static const char *__doc_mitsuba_Film_alloc_storage =
+R"doc(Allocate the sample storage for the current channel configuration
+
+Subclasses call this at the end of their constructor. The storage
+exists before the first render so that frozen functions see a stable
+set of variables.)doc";
 
 static const char *__doc_mitsuba_Film_apply_postprocess =
 R"doc(Apply the post-processing filters to a developed image
@@ -4502,13 +4590,23 @@ static const char *__doc_mitsuba_Film_launch_params =
 R"doc(\brief Return the crop window and related constants as JIT variables,
 which keeps the resolution out of code generated by vectorized integrators)doc";
 
+static const char *__doc_mitsuba_Film_m_base_channels = R"doc(Base channels and channels of the developed image)doc";
+
+static const char *__doc_mitsuba_Film_m_channels = R"doc(Base channels and channels of the developed image)doc";
+
+static const char *__doc_mitsuba_Film_m_component_format = R"doc()doc";
+
 static const char *__doc_mitsuba_Film_m_crop_offset = R"doc()doc";
 
 static const char *__doc_mitsuba_Film_m_crop_size = R"doc()doc";
 
+static const char *__doc_mitsuba_Film_m_file_format = R"doc(File and component format used by `write()`)doc";
+
 static const char *__doc_mitsuba_Film_m_filter = R"doc()doc";
 
 static const char *__doc_mitsuba_Film_m_launch_params = R"doc(Buffer underlying \ref launch_params())doc";
+
+static const char *__doc_mitsuba_Film_m_mutex = R"doc()doc";
 
 static const char *__doc_mitsuba_Film_m_pixel_weight = R"doc(Total filter weight of every pixel, or zero if 'm_storage' has a weight channel)doc";
 
@@ -4520,13 +4618,15 @@ static const char *__doc_mitsuba_Film_m_size = R"doc()doc";
 
 static const char *__doc_mitsuba_Film_m_srf = R"doc()doc";
 
-static const char *__doc_mitsuba_Film_parameters_changed = R"doc()doc";
+static const char *__doc_mitsuba_Film_m_storage = R"doc(Sample storage, see the class documentation for its layout)doc";
 
-static const char *__doc_mitsuba_Film_postprocess = R"doc(Post-processing filters declared by the scene, in order)doc";
+static const char *__doc_mitsuba_Film_parameters_changed = R"doc()doc";
 
 static const char *__doc_mitsuba_Film_pixel_weight =
 R"doc(Return the total filter weight of every pixel passed to `prepare()`,
 or zero when the film stores a weight channel)doc";
+
+static const char *__doc_mitsuba_Film_postprocess = R"doc(Post-processing filters declared by the scene, in order)doc";
 
 static const char *__doc_mitsuba_Film_prepare =
 R"doc(Configure the film for rendering a specified set of extra channels
@@ -4558,14 +4658,13 @@ Args:
 
     wavelengths: Sample wavelengths in nanometers
 
+    out: Output array with room for one value per base channel
+
     valid: Did the sample intersect the scene? Used to compute alpha.
 
-    active: Mask indicating if the lanes are active
+    active: Mask indicating if the lanes are active)doc";
 
-Returns:
-    A list with one value per base channel (see `base_channels()`).)doc";
-
-static const char *__doc_mitsuba_Film_put_block = R"doc(Merge an image block into the film. This methods should be thread-safe.)doc";
+static const char *__doc_mitsuba_Film_put_block = R"doc(Merge an image block into the film. This method is thread-safe.)doc";
 
 static const char *__doc_mitsuba_Film_rfilter = R"doc(Return the image reconstruction filter (const version))doc";
 
@@ -5031,8 +5130,8 @@ static const char *__doc_mitsuba_ImageBlock_normalize = R"doc(Re-normalize filte
 static const char *__doc_mitsuba_ImageBlock_offset = R"doc(Return the current block offset)doc";
 
 static const char *__doc_mitsuba_ImageBlock_put =
-R"doc(Accumulate a single sample or a wavefront of samples into
-the image block.
+R"doc(Accumulate a single sample or a wavefront of samples into the
+image block.
 
 Args:
     pos: Denotes the sample position in fractional pixel coordinates
@@ -5518,22 +5617,6 @@ static const char *__doc_mitsuba_IrregularContinuousDistribution_traverse_cb = R
 
 static const char *__doc_mitsuba_IrregularContinuousDistribution_update = R"doc(Update the internal state. Must be invoked when changing the pdf or range.)doc";
 
-static const char *__doc_mitsuba_IsectFuncHandle = R"doc(Owning, move-only handle of a function recorded via ``jit_isect_end()``)doc";
-
-static const char *__doc_mitsuba_IsectFuncHandle_IsectFuncHandle = R"doc()doc";
-
-static const char *__doc_mitsuba_IsectFuncHandle_IsectFuncHandle_2 = R"doc()doc";
-
-static const char *__doc_mitsuba_IsectFuncHandle_IsectFuncHandle_3 = R"doc()doc";
-
-static const char *__doc_mitsuba_IsectFuncHandle_IsectFuncHandle_4 = R"doc()doc";
-
-static const char *__doc_mitsuba_IsectFuncHandle_index = R"doc()doc";
-
-static const char *__doc_mitsuba_IsectFuncHandle_operator_assign = R"doc()doc";
-
-static const char *__doc_mitsuba_IsectFuncHandle_operator_bool = R"doc()doc";
-
 static const char *__doc_mitsuba_JitObject =
 R"doc(CRTP base class for JIT-registered objects
 
@@ -5569,6 +5652,16 @@ static const char *__doc_mitsuba_JitObject_set_id = R"doc(Set the identifier of 
 static const char *__doc_mitsuba_JitObject_unregister =
 R"doc(Withdraw this instance from the JIT registry. This can be useful when
 an instance should not be reached by traced function calls.)doc";
+
+static const char *__doc_mitsuba_KeyframeIR = R"doc(Decomposed keyframe intermediate representation for hardware acceleration backends.)doc";
+
+static const char *__doc_mitsuba_KeyframeIR_quat = R"doc(Rotation quaternion in ``(x, y, z, w)`` order)doc";
+
+static const char *__doc_mitsuba_KeyframeIR_scale = R"doc()doc";
+
+static const char *__doc_mitsuba_KeyframeIR_time = R"doc()doc";
+
+static const char *__doc_mitsuba_KeyframeIR_trans = R"doc()doc";
 
 static const char *__doc_mitsuba_Layout = R"doc(Content of the packed vertex records of a `Mesh`)doc";
 
@@ -6399,6 +6492,8 @@ static const char *__doc_mitsuba_Mesh_compute_tangents =
 R"doc(Compute MikkTSpace shading tangents from the field views as a
 ``(V, 3)`` tensor)doc";
 
+static const char *__doc_mitsuba_Mesh_copy_attributes = R"doc(Copy the custom attributes of a mesh with the same vertex and face count)doc";
+
 static const char *__doc_mitsuba_Mesh_dedge =
 R"doc(Return a data structure describing the half-edge adjacency
 
@@ -6732,7 +6827,7 @@ Returns:
 
     - ``mask`` indicates whether an intersection was found.)doc";
 
-static const char *__doc_mitsuba_Mesh_needs_parameterization = R"doc(Does a spatially varying emitter require ``m_parameterization?``)doc";
+static const char *__doc_mitsuba_Mesh_needs_parameterization = R"doc(Does the emitter sample positions through ``m_parameterization``?)doc";
 
 static const char *__doc_mitsuba_Mesh_needs_tangents =
 R"doc(Does this mesh need tangents?
@@ -6740,6 +6835,8 @@ R"doc(Does this mesh need tangents?
 True when the mesh can supply tangents (`has_tangents()`) and the
 attached material declares `BSDFFlags.NeedsTangents`. This is
 the layout that the next repack will write, see `packs_tangent()`.)doc";
+
+static const char *__doc_mitsuba_Mesh_normal_cone = R"doc()doc";
 
 static const char *__doc_mitsuba_Mesh_normal_count = R"doc(Return the number of normal groups)doc";
 
@@ -7108,7 +7205,7 @@ static const char *__doc_mitsuba_MicrofacetDistribution_labels = R"doc()doc";
 
 static const char *__doc_mitsuba_MicrofacetDistribution_m_alpha_u = R"doc(Roughness values and derived constants, exposed for traversal)doc";
 
-static const char *__doc_mitsuba_MicrofacetDistribution_m_alpha_v = R"doc(Roughness values and derived constants, exposed for traversal)doc";
+static const char *__doc_mitsuba_MicrofacetDistribution_m_alpha_v = R"doc()doc";
 
 static const char *__doc_mitsuba_MicrofacetDistribution_m_inv_alpha_u = R"doc()doc";
 
@@ -8493,6 +8590,8 @@ static const char *__doc_mitsuba_ProjectiveCamera_7 = R"doc()doc";
 
 static const char *__doc_mitsuba_ProjectiveCamera_ProjectiveCamera = R"doc()doc";
 
+static const char *__doc_mitsuba_ProjectiveCamera_check_to_world = R"doc(Raise an exception if the camera-to-world transformation contains scale)doc";
+
 static const char *__doc_mitsuba_ProjectiveCamera_class_name = R"doc()doc";
 
 static const char *__doc_mitsuba_ProjectiveCamera_far_clip = R"doc(Return the far clip plane distance)doc";
@@ -8867,14 +8966,6 @@ static const char *__doc_mitsuba_Properties_get_unbounded_texture_2 =
 R"doc(Retrieve an unbounded texture parameter with variant-specific conversions
 (see get_texture_impl for details))doc";
 
-static const char *__doc_mitsuba_Properties_get_animated_transform =
-R"doc(Retrieve an animated transformation parameter
-
-``T`` must be an instance of ``mitsuba::AnimatedTransform<...>``. A
-plain transformation is wrapped into a constant animation, and a missing
-parameter yields the identity. The definition of this method is
-located in ``mitsuba/core/animated_transform.h``.)doc";
-
 static const char *__doc_mitsuba_Properties_get_volume =
 R"doc(Retrieve a volume parameter
 
@@ -9187,12 +9278,7 @@ static const char *__doc_mitsuba_RayCone_propagate = R"doc(Return the cone at di
 
 static const char *__doc_mitsuba_RayCone_scale = R"doc(Return a cone whose width and spread are scaled by ``s``)doc";
 
-static const char *__doc_mitsuba_RayCone_scale_factor =
-R"doc(Product of the factors passed to `scale()`
-
-Integrators narrow the cone of jittered camera rays by 1/sqrt(spp) so
-that each sample filters its share of the pixel. Dividing by this
-value recovers the cone of the full pixel.)doc";
+static const char *__doc_mitsuba_RayCone_scale_factor = R"doc(Keeps track of extra scale factors applied to the cone)doc";
 
 static const char *__doc_mitsuba_RayCone_spread = R"doc(Change of the diameter per unit distance along the ray)doc";
 
@@ -9515,18 +9601,32 @@ static const char *__doc_mitsuba_SGGXPhaseFunctionParams_operator_const_Array = 
 static const char *__doc_mitsuba_SRGBModel =
 R"doc(\brief Spectral upsampling model for sRGB colors
 
-Each variant loads its own copy of the model when it is first needed.
-JIT variants additionally upload the coefficient table to the device so
-that colors which are only known at render time (e.g. following a
-parameter update) can be upsampled as well.)doc";
+Each variant loads its own copy of the model when it is first needed. JIT
+variants additionally upload the coefficient table to the device so that
+colors which are only known at render time (e.g. following a parameter
+update) can be upsampled as well.)doc";
+
+static const char *__doc_mitsuba_SRGBModel_2 = R"doc()doc";
+
+static const char *__doc_mitsuba_SRGBModel_3 = R"doc()doc";
+
+static const char *__doc_mitsuba_SRGBModel_4 = R"doc()doc";
+
+static const char *__doc_mitsuba_SRGBModel_5 = R"doc()doc";
+
+static const char *__doc_mitsuba_SRGBModel_6 = R"doc()doc";
 
 static const char *__doc_mitsuba_SRGBModel_fetch =
 R"doc(\brief Look up the model coefficients of an sRGB color value
 
 The color components must be in the range [0, 1]. A color of type
-``float`` is processed on the host, while a color of type ``Float`` is
-processed on the device in JIT variants. In the latter case, gradients
-propagate from the returned coefficients to ``color``.)doc";
+\c float is processed on the host, while a color of type \c Float
+is processed on the device in JIT variants. In the latter case,
+gradients propagate from the returned coefficients to \c color.)doc";
+
+static const char *__doc_mitsuba_SRGBModel_fetch_jit = R"doc()doc";
+
+static const char *__doc_mitsuba_SRGBModel_fetch_scalar = R"doc()doc";
 
 static const char *__doc_mitsuba_SRGBModel_static_shutdown = R"doc(Release the model and its device-resident copy)doc";
 
@@ -9824,6 +9924,12 @@ R"doc(Walk the ``scene`` once and lower it to a ``SceneIR``.
    top-level BLAS, then one transformed entry for every ``Instance`` and
    every BLAS of its referenced ShapeGroup.)doc";
 
+static const char *__doc_mitsuba_SceneIR_SceneIR = R"doc()doc";
+
+static const char *__doc_mitsuba_SceneIR_SceneIR_2 = R"doc()doc";
+
+static const char *__doc_mitsuba_SceneIR_SceneIR_3 = R"doc()doc";
+
 static const char *__doc_mitsuba_SceneIR_blases = R"doc(BLAS entries in build order: top-level first, then ShapeGroup entries.)doc";
 
 static const char *__doc_mitsuba_SceneIR_group_blases =
@@ -9831,12 +9937,31 @@ R"doc(BLAS indices generated for each ShapeGroup's children, indexed in the
 same order as ``scene->shapegroups()``. Backends use entry ``i`` to
 rebuild the scene's i-th ShapeGroup.)doc";
 
+static const char *__doc_mitsuba_SceneIR_has_motion = R"doc(Does any instance have more than one keyframe?)doc";
+
 static const char *__doc_mitsuba_SceneIR_instance_shapes =
 R"doc(The scene's ``Instance`` shapes in order of appearance, for backends
 that instance nested scenes directly (Embree). ``instances`` derives
 from these.)doc";
 
 static const char *__doc_mitsuba_SceneIR_instances = R"doc(Flattened TLAS/IAS instances referencing entries in ``blases``.)doc";
+
+static const char *__doc_mitsuba_SceneIR_isect_funcs =
+R"doc(Handle variables of the recorded intersection functions (see
+``ShapeIR::isect_func``), released with the IR. Bindings retain
+their own reference.)doc";
+
+static const char *__doc_mitsuba_SceneIR_keyframes =
+R"doc(Return the keyframes of the instance that owns ``inst``. The result is
+empty for static instances and top-level BLAS entries.)doc";
+
+static const char *__doc_mitsuba_SceneIR_operator_assign = R"doc()doc";
+
+static const char *__doc_mitsuba_SceneIR_operator_assign_2 = R"doc()doc";
+
+static const char *__doc_mitsuba_SceneIR_time_max = R"doc(Time range spanned by the keyframes of all animated instances)doc";
+
+static const char *__doc_mitsuba_SceneIR_time_min = R"doc(Time range spanned by the keyframes of all animated instances)doc";
 
 static const char *__doc_mitsuba_SceneIR_top_blases = R"doc(Indices in ``blases`` that belong to top-level scene geometry.)doc";
 
@@ -9938,6 +10063,14 @@ Returns:
     The incident radiance and discrete or solid angle density of the
     sample.)doc";
 
+static const char *__doc_mitsuba_Scene_eval_instance_to_world =
+R"doc(Evaluate the transform of instance ``i0`` at ``time``. Animated
+instances interpolate keyframes using the active backend's rotation
+interpolation. Static instances use the differentiable matrix in
+``m_instance_transforms``. With ``inverse`` set, the function returns
+the world-to-instance transform, whose ``inverse_transpose`` is not
+valid for static instances.)doc";
+
 static const char *__doc_mitsuba_Scene_has_filtered_textures =
 R"doc(Does any texture in the scene perform filtered lookups?
 
@@ -9951,8 +10084,6 @@ static const char *__doc_mitsuba_Scene_instance = R"doc(Return the ``instance`` 
 static const char *__doc_mitsuba_Scene_integrator = R"doc(Return the scene's `Integrator`)doc";
 
 static const char *__doc_mitsuba_Scene_integrator_2 = R"doc(Return the scene's `Integrator`)doc";
-
-static const char *__doc_mitsuba_Scene_intersect_implicit_shapes = R"doc(Intersect the implicit shapes and replace ``pi`` when one is closer)doc";
 
 static const char *__doc_mitsuba_Scene_invert_silhouette_sample =
 R"doc(Map a silhouette segment to a point in boundary sample space
@@ -9970,7 +10101,11 @@ static const char *__doc_mitsuba_Scene_m_accel = R"doc(Backend-specific accelera
 
 static const char *__doc_mitsuba_Scene_m_accel_built = R"doc(Has an acceleration structure build already taken place?)doc";
 
-static const char *__doc_mitsuba_Scene_m_bbox = R"doc()doc";
+static const char *__doc_mitsuba_Scene_m_all_instances_animated = R"doc(Does every instance have an animated ``to_world``?)doc";
+
+static const char *__doc_mitsuba_Scene_m_bbox = R"doc(Bounding box of the scene, computed on demand by `bbox()`)doc";
+
+static const char *__doc_mitsuba_Scene_m_bbox_valid = R"doc(Does `m_bbox` reflect the current shapes?)doc";
 
 static const char *__doc_mitsuba_Scene_m_children = R"doc()doc";
 
@@ -9984,6 +10119,8 @@ static const char *__doc_mitsuba_Scene_m_emitter_pmf =
 R"doc(Uniform emitter selection probability. Zero when the scene has no
 emitter that sample_emitter() could pick.)doc";
 
+static const char *__doc_mitsuba_Scene_m_emitter_tree = R"doc(Emitter tree for emitter sampling, null when the scene does not use one)doc";
+
 static const char *__doc_mitsuba_Scene_m_emitters = R"doc()doc";
 
 static const char *__doc_mitsuba_Scene_m_emitters_dr = R"doc()doc";
@@ -9994,7 +10131,17 @@ static const char *__doc_mitsuba_Scene_m_has_filtered_textures = R"doc(Does any 
 
 static const char *__doc_mitsuba_Scene_m_has_null_shapes = R"doc(Does the scene contain shapes with 'null' BSDFs?)doc";
 
-static const char *__doc_mitsuba_Scene_m_implicit_shapes = R"doc(Shapes intersected outside of the acceleration data structures)doc";
+static const char *__doc_mitsuba_Scene_m_instance_kf_data =
+R"doc(Packed keyframes of all animated instances. Each keyframe occupies 12
+floats: the scale (3 floats + padding), the rotation quaternion in
+``(x, y, z, w)`` order, and the translation (3 floats + padding).)doc";
+
+static const char *__doc_mitsuba_Scene_m_instance_kf_meta =
+R"doc(Metadata of keyframes within ``m_instance_kf_data``. Each instance has
+four entries ``[t_min, 1 / t_step, base, k_max]``, where ``base`` is the
+index of the instance's first keyframe and ``k_max`` its keyframe count
+minus one (0 = static). The two UInt32 indices are reinterpreted as
+floats so that the whole record can be packed-loaded.)doc";
 
 static const char *__doc_mitsuba_Scene_m_instance_transforms =
 R"doc(Flattened sequence of instance ``to_world`` matrices and their
@@ -10029,6 +10176,8 @@ static const char *__doc_mitsuba_Scene_m_silhouette_shapes = R"doc()doc";
 static const char *__doc_mitsuba_Scene_m_silhouette_shapes_dr = R"doc()doc";
 
 static const char *__doc_mitsuba_Scene_m_thread_reordering = R"doc()doc";
+
+static const char *__doc_mitsuba_Scene_m_use_emitter_tree = R"doc(Is the use of an emitter tree enabled for this scene?)doc";
 
 static const char *__doc_mitsuba_Scene_null_walk =
 R"doc(Walk along ``ray`` and accumulate transmittance due to surfaces with
@@ -10770,8 +10919,8 @@ static const char *__doc_mitsuba_ShapeIR_Kind_Triangles = R"doc(Double-sided mes
 static const char *__doc_mitsuba_ShapeIR_Kind_TrianglesCulled = R"doc(Back-face-culled meshes (EllipsoidsMesh))doc";
 
 static const char *__doc_mitsuba_ShapeIR_aabb_buffer =
-R"doc(Precomputed device AABB buffer for zero-copy builds (OptiX only; Metal
-always copies via ``fill_aabbs``).)doc";
+R"doc(Device buffer holding the boxes in the same layout. The GPU backends
+build from it directly and only call ``fill_aabbs`` when it is null.)doc";
 
 static const char *__doc_mitsuba_ShapeIR_cp_count = R"doc()doc";
 
@@ -10781,7 +10930,7 @@ static const char *__doc_mitsuba_ShapeIR_ctx = R"doc(Opaque context passed to ``
 
 static const char *__doc_mitsuba_ShapeIR_face_count = R"doc()doc";
 
-static const char *__doc_mitsuba_ShapeIR_fill_aabbs = R"doc(Writes ``prim_count * 6`` floats (min/max interleaved) to ``out``.)doc";
+static const char *__doc_mitsuba_ShapeIR_fill_aabbs = R"doc(Writes ``prim_count`` boxes of six floats (min xyz, max xyz) to ``out``.)doc";
 
 static const char *__doc_mitsuba_ShapeIR_group_id = R"doc(BLAS-set cache key (shared by all instances of one ShapeGroup).)doc";
 
@@ -10794,7 +10943,10 @@ must be tightly packed (12 bytes).)doc";
 
 static const char *__doc_mitsuba_ShapeIR_isect_func =
 R"doc(Intersection function recorded from ``Shape::ray_intersect_preliminary()``
-by ``SceneIRBuilder`` (JIT variants). The backend binds it to the geometry.)doc";
+by ``SceneIRBuilder`` (JIT variants), which the backend binds to the
+geometry. ``SceneIR::isect_funcs`` owns the handle.)doc";
+
+static const char *__doc_mitsuba_ShapeIR_keyframes = R"doc(Keyframes for animated instances.)doc";
 
 static const char *__doc_mitsuba_ShapeIR_kind = R"doc()doc";
 
@@ -10805,8 +10957,6 @@ static const char *__doc_mitsuba_ShapeIR_seg_count = R"doc()doc";
 static const char *__doc_mitsuba_ShapeIR_seg_ptr = R"doc()doc";
 
 static const char *__doc_mitsuba_ShapeIR_to_world = R"doc(Column-major 3x4 affine (four columns of three floats).)doc";
-
-static const char *__doc_mitsuba_ShapeIR_type = R"doc()doc";
 
 static const char *__doc_mitsuba_ShapeIR_vertex_count = R"doc()doc";
 
@@ -10934,20 +11084,6 @@ static const char *__doc_mitsuba_Shape_Shape = R"doc()doc";
 
 static const char *__doc_mitsuba_Shape_Shape_2 = R"doc()doc";
 
-static const char *__doc_mitsuba_Shape_normal_cone =
-R"doc(Bound on the surface normals of the shape
-
-Returns a world-space axis and an angle in radians such that every
-surface normal of the shape lies within that angle of the axis.
-Emitter sampling data structures use this to bound the emission of
-area emitters (see `EmitterBounds`). The default implementation
-returns the full sphere. Meshes, disks and rectangles return a tighter
-bound.)doc";
-
-static const char *__doc_mitsuba_Shape_to_world_anim =
-R"doc(Return the animated object-to-world transformation, or ``nullptr`` if
-it is constant)doc";
-
 static const char *__doc_mitsuba_Shape_add_texture_attribute =
 R"doc(Add a texture attribute with the given ``name``.
 
@@ -10970,9 +11106,8 @@ static const char *__doc_mitsuba_Shape_bbox_2 =
 R"doc(Return an axis aligned box that bounds a single shape primitive
 (including any transformations that may have been applied to it)
 
-The box must be conservative: the ray tracing backends only invoke
-`ray_intersect_preliminary()` for rays that enter it, so a hit outside
-the box is missed.
+The box must be conservative and include all positions for which
+`ray_intersect_preliminary()` may report a hit.
 
 Note:
     The default implementation simply calls `bbox()`)doc";
@@ -11153,9 +11288,7 @@ static const char *__doc_mitsuba_Shape_initialize =
 R"doc(Attach the shape to its area emitter and sensor, and make the
 ``to_world`` transform of non-mesh shapes opaque.
 
-Every shape must call this at the end of its constructor. Shapes
-implemented in Python call ``self.initialize()`` after
-``mi.Shape.__init__()``.)doc";
+Every shape must call this at the end of its constructor.)doc";
 
 static const char *__doc_mitsuba_Shape_interior_medium = R"doc(Return the medium that lies on the interior of this shape)doc";
 
@@ -11219,6 +11352,16 @@ static const char *__doc_mitsuba_Shape_m_visibility = R"doc(Ray categories that 
 static const char *__doc_mitsuba_Shape_mark_as_instance = R"doc()doc";
 
 static const char *__doc_mitsuba_Shape_mark_dirty = R"doc(Mark that the shape's geometry has changed)doc";
+
+static const char *__doc_mitsuba_Shape_normal_cone =
+R"doc(Bound on the surface normals of the shape
+
+Returns a world-space axis and an angle in radians such that every
+surface normal of the shape lies within that angle of the axis.
+Emitter sampling data structures use this to bound the emission of
+area emitters (see `EmitterBounds`). The default implementation
+returns the full sphere. Meshes, disks and rectangles return a tighter
+bound.)doc";
 
 static const char *__doc_mitsuba_Shape_parameters_changed = R"doc()doc";
 
@@ -11333,17 +11476,17 @@ If the intersection is deemed relevant (e.g. the closest to the ray
 origin), detailed intersection information can later be obtained via the
 `compute_surface_interaction()` method.
 
+A reported intersection must lie within the ray's interval, i.e.
+``0 <= t <= ray.maxt``. The ray tracing backends do not check this,
+and an intersection beyond ``ray.maxt`` would replace a closer one
+that they found earlier.
+
 Args:
     ray: The ray to be tested for an intersection
 
     prim_index: Index of the primitive to be intersected. This index is ignored by a
         shape that contains a single primitive. Otherwise, if no index is provided,
-        the ray intersection will be performed on the shape's first primitive at index 0.
-
-In JIT variants, the ray tracing backends invoke this routine of a
-custom shape through code that Dr.Jit generates from a symbolic
-recording (see ``SceneIRBuilder``), which is why such shapes must
-implement it without side effects, evaluation, or ray tracing.)doc";
+        the ray intersection will be performed on the shape's first primitive at index 0.)doc";
 
 static const char *__doc_mitsuba_Shape_ray_intersect_preliminary_scalar =
 R"doc(Scalar test for an intersection and return detailed information
@@ -11483,9 +11626,13 @@ static const char *__doc_mitsuba_Shape_texture_attribute = R"doc(Return the text
 
 static const char *__doc_mitsuba_Shape_texture_attribute_2 = R"doc(Return the texture attribute associated with ``name``.)doc";
 
-static const char *__doc_mitsuba_Shape_to_world = R"doc(Return the object-to-world transformation at ``time``)doc";
+static const char *__doc_mitsuba_Shape_to_world = R"doc(Return the object-to-world transformation)doc";
 
-static const char *__doc_mitsuba_Shape_to_world_scalar = R"doc(Return the scalar object-to-world transformation at ``time``)doc";
+static const char *__doc_mitsuba_Shape_to_world_anim =
+R"doc(Return the animated object-to-world transformation, or ``nullptr`` if
+it is constant. Only instances can be animated.)doc";
+
+static const char *__doc_mitsuba_Shape_to_world_scalar = R"doc(Return the object-to-world transformation (scalar form))doc";
 
 static const char *__doc_mitsuba_Shape_traverse = R"doc()doc";
 
@@ -12801,6 +12948,8 @@ static const char *__doc_mitsuba_Transform_Transform_5 = R"doc()doc";
 
 static const char *__doc_mitsuba_Transform_Transform_6 = R"doc()doc";
 
+static const char *__doc_mitsuba_Transform_Transform_7 = R"doc()doc";
+
 static const char *__doc_mitsuba_Transform_expand = R"doc(Expand to a higher-dimensional (inverse of extract))doc";
 
 static const char *__doc_mitsuba_Transform_extract = R"doc(Extract a lower-dimensional submatrix (only for affine transforms))doc";
@@ -13377,6 +13526,12 @@ static const char *__doc_mitsuba_detail_ConcurrentVector_reserve = R"doc()doc";
 
 static const char *__doc_mitsuba_detail_ConcurrentVector_size = R"doc()doc";
 
+static const char *__doc_mitsuba_detail_Eval = R"doc(Selects how `interleaved()` evaluates in JIT variants)doc";
+
+static const char *__doc_mitsuba_detail_Eval_Eager = R"doc()doc";
+
+static const char *__doc_mitsuba_detail_Eval_Symbolic = R"doc()doc";
+
 static const char *__doc_mitsuba_detail_Log = R"doc()doc";
 
 static const char *__doc_mitsuba_detail_OrderedChunkAllocator =
@@ -13437,7 +13592,24 @@ static const char *__doc_mitsuba_detail_base_type_2 = R"doc()doc";
 
 static const char *__doc_mitsuba_detail_compare_typeid = R"doc()doc";
 
+static const char *__doc_mitsuba_detail_deinterleave = R"doc(Gather the ``Dim``-wide row ``idx`` of an interleaved tensor or buffer)doc";
+
+static const char *__doc_mitsuba_detail_element_view =
+R"doc(Construct the array [func(i/dim, i%dim) for i in range(rows*dim)],
+where ``func`` returns one lane)doc";
+
+static const char *__doc_mitsuba_detail_foreach_index = R"doc(Invoke ``func(UInt32)`` for every index in ``[0, count)``.)doc";
+
+static const char *__doc_mitsuba_detail_gather_map = R"doc(Evaluate map[idx], treating an empty map as the identity)doc";
+
 static const char *__doc_mitsuba_detail_get_color_space_tables = R"doc()doc";
+
+static const char *__doc_mitsuba_detail_interleaved =
+R"doc(Construct the array [func(i/N)[i%N] for i in range(count*N)], where
+``func`` returns a whole row. ``Eager`` scatters into fresh storage,
+``Symbolic`` builds an unevaluated lane selection.)doc";
+
+static const char *__doc_mitsuba_detail_interleaved_add = R"doc(Add ``value`` to the ``Dim``-wide row ``idx`` of the interleaved buffer ``buf``)doc";
 
 static const char *__doc_mitsuba_detail_is_transform_3 = R"doc()doc";
 
@@ -13941,10 +14113,6 @@ static const char *__doc_mitsuba_has_flag_19 = R"doc()doc";
 
 static const char *__doc_mitsuba_has_flag_20 = R"doc()doc";
 
-static const char *__doc_mitsuba_has_flag_21 = R"doc()doc";
-
-static const char *__doc_mitsuba_has_flag_22 = R"doc()doc";
-
 static const char *__doc_mitsuba_hash = R"doc()doc";
 
 static const char *__doc_mitsuba_hash_2 = R"doc()doc";
@@ -14346,8 +14514,6 @@ static const char *__doc_mitsuba_operator_add_10 = R"doc()doc";
 
 static const char *__doc_mitsuba_operator_add_11 = R"doc()doc";
 
-static const char *__doc_mitsuba_operator_add_12 = R"doc()doc";
-
 static const char *__doc_mitsuba_operator_band = R"doc()doc";
 
 static const char *__doc_mitsuba_operator_band_2 = R"doc()doc";
@@ -14408,12 +14574,6 @@ static const char *__doc_mitsuba_operator_band_29 = R"doc()doc";
 
 static const char *__doc_mitsuba_operator_band_30 = R"doc()doc";
 
-static const char *__doc_mitsuba_operator_band_31 = R"doc()doc";
-
-static const char *__doc_mitsuba_operator_band_32 = R"doc()doc";
-
-static const char *__doc_mitsuba_operator_band_33 = R"doc()doc";
-
 static const char *__doc_mitsuba_operator_bnot = R"doc()doc";
 
 static const char *__doc_mitsuba_operator_bnot_2 = R"doc()doc";
@@ -14433,8 +14593,6 @@ static const char *__doc_mitsuba_operator_bnot_8 = R"doc()doc";
 static const char *__doc_mitsuba_operator_bnot_9 = R"doc()doc";
 
 static const char *__doc_mitsuba_operator_bnot_10 = R"doc()doc";
-
-static const char *__doc_mitsuba_operator_bnot_11 = R"doc()doc";
 
 static const char *__doc_mitsuba_operator_bor = R"doc()doc";
 
@@ -14496,12 +14654,6 @@ static const char *__doc_mitsuba_operator_bor_29 = R"doc()doc";
 
 static const char *__doc_mitsuba_operator_bor_30 = R"doc()doc";
 
-static const char *__doc_mitsuba_operator_bor_31 = R"doc()doc";
-
-static const char *__doc_mitsuba_operator_bor_32 = R"doc()doc";
-
-static const char *__doc_mitsuba_operator_bor_33 = R"doc()doc";
-
 static const char *__doc_mitsuba_operator_iand = R"doc()doc";
 
 static const char *__doc_mitsuba_operator_iand_2 = R"doc()doc";
@@ -14522,8 +14674,6 @@ static const char *__doc_mitsuba_operator_iand_9 = R"doc()doc";
 
 static const char *__doc_mitsuba_operator_iand_10 = R"doc()doc";
 
-static const char *__doc_mitsuba_operator_iand_11 = R"doc()doc";
-
 static const char *__doc_mitsuba_operator_ior = R"doc()doc";
 
 static const char *__doc_mitsuba_operator_ior_2 = R"doc()doc";
@@ -14543,8 +14693,6 @@ static const char *__doc_mitsuba_operator_ior_8 = R"doc()doc";
 static const char *__doc_mitsuba_operator_ior_9 = R"doc()doc";
 
 static const char *__doc_mitsuba_operator_ior_10 = R"doc()doc";
-
-static const char *__doc_mitsuba_operator_ior_11 = R"doc()doc";
 
 static const char *__doc_mitsuba_operator_lshift = R"doc(Print a string representation of the bounding box)doc";
 
@@ -14614,6 +14762,8 @@ static const char *__doc_mitsuba_operator_lshift_33 = R"doc()doc";
 
 static const char *__doc_mitsuba_operator_lshift_34 = R"doc()doc";
 
+static const char *__doc_mitsuba_operator_lshift_35 = R"doc()doc";
+
 static const char *__doc_mitsuba_operator_sub = R"doc(Subtracting two points should always yield a vector)doc";
 
 static const char *__doc_mitsuba_operator_sub_2 = R"doc(Subtracting a vector from a point should always yield a point)doc";
@@ -14681,6 +14831,8 @@ Indexed by ``SceneNode.file_index``, unused in the dictionary parser)doc";
 static const char *__doc_mitsuba_parser_ParserState_id_to_index =
 R"doc(Maps named nodes with an ``id`` attribute to their index in ``nodes``
 Allows efficient lookup of objects for reference resolution)doc";
+
+static const char *__doc_mitsuba_parser_ParserState_imports = R"doc(Python files that the scene imports via ``<import filename=".."/>``)doc";
 
 static const char *__doc_mitsuba_parser_ParserState_node_paths =
 R"doc(Node paths (e.g., "scene.myshape.mybsdf") parallel to ``nodes``.
@@ -14758,6 +14910,8 @@ Args:
 Returns:
     Human-readable location string)doc";
 
+static const char *__doc_mitsuba_parser_import_handler = R"doc(Return the callback installed with `set_import_handler()`, if any)doc";
+
 static const char *__doc_mitsuba_parser_instantiate =
 R"doc(Instantiate the parsed representation into concrete Mitsuba objects
 
@@ -14772,6 +14926,8 @@ representation. It handles:
 - Object expansion (`mitsuba.Object.expand`)
 - Installing `ParserState.resolver` as the global file resolver, so that
   plugins can locate the files referenced by the scene
+- Executing the Python files in `ParserState.imports` via the handler
+  installed with `set_import_handler()` before any plugin is created
 
 This function creates plugins with variant `ParserConfig.variant`, using
 parallelism if requested (`ParserConfig.parallel`). It will usually
@@ -14836,6 +14992,8 @@ Args:
 
 Returns:
     Parser state containing the scene graph)doc";
+
+static const char *__doc_mitsuba_parser_set_import_handler = R"doc(Install the ImportHandler callback)doc";
 
 static const char *__doc_mitsuba_parser_transform_all =
 R"doc(Apply all transformations in sequence
@@ -15074,15 +15232,21 @@ static const char *__doc_mitsuba_ray_error = R"doc(Bound on the rounding error o
 static const char *__doc_mitsuba_reduce_bbox =
 R"doc(Compute the bounding box of an interleaved position buffer.
 
-``data`` is interleaved with ``Stride`` scalars per element and the position
+This is the counterpart of `reduce_bbox_host()` for data that already
+resides in a Dr.Jit array. In JIT variants, the reduction runs on the
+device.)doc";
+
+static const char *__doc_mitsuba_reduce_bbox_host =
+R"doc(Compute the bounding box of an interleaved position buffer in host memory.
+
+``ptr`` is interleaved with ``Stride`` scalars per element and the position
 at offsets 0, 1, 2.
 
 If ``RadiusOffset`` >= 0, each point is grown by the scalar at that offset.
 This is used by the curve shapes which pass curve control points to this
 function.
 
-An empty buffer produces an invalid bounding box. In JIT variants, the
-reduction runs on the device.)doc";
+An empty buffer produces an invalid bounding box.)doc";
 
 static const char *__doc_mitsuba_reflect = R"doc(Reflection in local coordinates)doc";
 
