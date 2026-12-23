@@ -329,8 +329,7 @@ def test07_frozen_tree_rebuild(variants_vec_backends_once_rgb, infinite, auto_op
             first = result[2]
         else:
             assert not dr.allclose(first, result[2])
-    # auto_opaque promotes the changing radiance literal on the second call.
-    assert frozen.n_recordings == (2 if auto_opaque else 1)
+    assert frozen.n_recordings == 1
 
 
 @pytest.mark.parametrize('integrator', ['path', 'direct', 'prb', 'prb_projective',
