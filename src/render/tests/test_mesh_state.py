@@ -329,3 +329,35 @@ def test09_transform(variants_all_rgb):
     assert np.allclose(np.array(m.tangents()), t_before, atol=1e-5)
     dr.assert_allclose(m.bbox().min, [1, 2, 3])
     dr.assert_allclose(m.bbox().max, [2, 4, 3])
+
+
+def test10_accel_inplace_refit_and_topology(variants_vec_rgb):
+    """Repeated vertex-only deformations (including across the periodic
+    rebuild cadence) and face topology changes must stay consistent with
+    ray intersections."""
+    m = make_quad(uv=False)
+    scene = mi.load_dict({
+        'type': 'scene',
+        'quad': m,
+    })
+    p = mi.traverse(scene)
+    ray = mi.Ray3f(mi.Point3f(0.5, 0.5, 5.0), mi.Vector3f(0.0, 0.0, -1.0))
+
+    # 35 vertex-only updates (covers both in-place refit and periodic 32-refit rebuild)
+    base_pos = np.float32([[0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0]])
+    for step in range(35):
+        z = 0.05 * step
+        pos = base_pos.copy()
+        pos[:, 2] = z
+        p['quad.positions'] = mi.TensorXf(pos)
+        p.update()
+        pi = scene.ray_intersect_preliminary(ray)
+        assert bool(pi.is_valid()[0])
+        assert dr.allclose(pi.t, 5.0 - z, atol=1e-4)
+
+    # Topology change (drop second triangle; ray at (0.2, 0.8) only hits tri 1)
+    ray_tri1 = mi.Ray3f(mi.Point3f(0.2, 0.8, 5.0), mi.Vector3f(0.0, 0.0, -1.0))
+    assert bool(scene.ray_test(ray_tri1)[0])
+    p['quad.faces'] = mi.TensorXu(np.uint32([[0, 1, 2]]))
+    p.update()
+    assert not bool(scene.ray_test(ray_tri1)[0])

@@ -1276,6 +1276,7 @@ protected:
 
     ScalarSize m_vertex_count = 0;
     ScalarSize m_face_count = 0;
+    uint64_t m_topology_version = 0;
     ScalarSize m_position_count = 0;
     ScalarSize m_normal_count = 0;
 

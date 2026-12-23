@@ -64,6 +64,9 @@ struct ShapeIR {
     /// rely on same-mask geometry sharing one BLAS.
     uint32_t visibility_mask = 0xFFu;
 
+    /// Monotonic counter bumped by shape providers on any connectivity change.
+    uint64_t topology_version = 0;
+
     // --- Custom (implicit / bounding-box) shapes ---
 
     /// Number of AABBs / primitives this shape contributes.
