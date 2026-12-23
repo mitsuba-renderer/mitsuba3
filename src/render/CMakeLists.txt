@@ -38,6 +38,9 @@ add_library(mitsuba-render OBJECT
   emitter.cpp      ${INC_DIR}/emitter.h
   emtree.cpp       ${INC_DIR}/emtree.h
   endpoint.cpp     ${INC_DIR}/endpoint.h
+  extremum.cpp     ${INC_DIR}/extremum.h
+                   ${INC_DIR}/extremum_segment.h
+                   ${INC_DIR}/volume_utils.h
   film.cpp         ${INC_DIR}/film.h
                    ${INC_DIR}/fresnel.h
   imageblock.cpp   ${INC_DIR}/imageblock.h
