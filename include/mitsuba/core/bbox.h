@@ -409,43 +409,45 @@ BoundingBox<Type> reduce_bbox(const StoredFloat &data, uint32_t count) {
         return bbox;
 
     if constexpr (dr::is_jit_v<StoredFloat>) {
-        using Value  = dr::scalar_t<StoredFloat>;
-        using UInt32 = dr::uint32_array_t<StoredFloat>;
-        using Mask   = dr::mask_t<StoredFloat>;
-        using Vec    = dr::Array<StoredFloat, 3>;
+        using DetachedFloat = dr::detached_t<StoredFloat>;
+        using Value  = dr::scalar_t<DetachedFloat>;
+        using UInt32 = dr::uint32_array_t<DetachedFloat>;
+        using Mask   = dr::mask_t<DetachedFloat>;
+        using Vec    = dr::Array<DetachedFloat, 3>;
 
+        DetachedFloat data_d = dr::detach<false>(data);
         UInt32 base = dr::arange<UInt32>(count) * Stride;
-        Vec pos(dr::gather<StoredFloat>(data, base + 0u),
-                dr::gather<StoredFloat>(data, base + 1u),
-                dr::gather<StoredFloat>(data, base + 2u));
+        Vec pos(dr::gather<DetachedFloat>(data_d, base + 0u),
+                dr::gather<DetachedFloat>(data_d, base + 1u),
+                dr::gather<DetachedFloat>(data_d, base + 2u));
 
         Vec lo = pos, hi = pos;
         if constexpr (RadiusOffset >= 0) {
-            StoredFloat r =
-                dr::gather<StoredFloat>(data, base + (uint32_t) RadiusOffset);
+            DetachedFloat r =
+                dr::gather<DetachedFloat>(data_d, base + (uint32_t) RadiusOffset);
             lo = pos - r;
             hi = pos + r;
         }
 
-        // Reduce into a flat buffer holding the minimum and maximum corner
+        // Reduce both corners with Min (negating hi) to stay in a single JIT kernel
         constexpr Value inf = dr::Infinity<Value>;
-        Value init[6] = { inf, inf, inf, -inf, -inf, -inf };
-        StoredFloat bounds = dr::load<StoredFloat>(init, 6);
+        Value init[6] = { inf, inf, inf, inf, inf, inf };
+        DetachedFloat bounds = dr::load<DetachedFloat>(init, 6);
 
         Mask active = true;
         for (uint32_t i = 0; i < 3; ++i) {
             dr::scatter_reduce(ReduceOp::Min, bounds, lo[i], UInt32(i), active,
                                ReduceMode::Local);
-            dr::scatter_reduce(ReduceOp::Max, bounds, hi[i], UInt32(i + 3),
+            dr::scatter_reduce(ReduceOp::Min, bounds, -hi[i], UInt32(i + 3),
                                active, ReduceMode::Local);
         }
 
-        StoredFloat corners = dr::migrate(bounds, JitBackend::None);
+        DetachedFloat corners = dr::migrate(bounds, JitBackend::None);
         dr::sync_thread();
 
         const Value *c = corners.data();
         bbox.min = Type(c[0], c[1], c[2]);
-        bbox.max = Type(c[3], c[4], c[5]);
+        bbox.max = Type(-c[3], -c[4], -c[5]);
     } else {
         bbox = reduce_bbox_host<Type, Stride, RadiusOffset>(data.data(), count);
     }
