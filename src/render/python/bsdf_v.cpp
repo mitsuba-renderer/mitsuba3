@@ -42,7 +42,7 @@ MI_PY_EXPORT(BSDFSample) {
                       const Float &, const Vector3f &>(),
              "diffuse_albedo"_a, "specular_reflectance"_a,
              "specular_transmittance"_a, "sh_frame"_a, "roughness"_a,
-             "wt"_a = Vector3f(0.f))
+             "wt"_a = 0.f)
         .def(nb::init<const BSDFFeatures3f &>(), "f"_a, "Copy constructor")
         .def_rw("diffuse_albedo", &BSDFFeatures3f::diffuse_albedo,
                 D(BSDFFeatures, diffuse_albedo))
