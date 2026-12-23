@@ -46,8 +46,10 @@ How to make a new release?
 
 17. Run the GHA "Build Python Wheels" with option "1".
 
-18. Check that the new version is available on
-    `readthedocs <https://mitsuba.readthedocs.io/>`__.
+18. Once the wheels are on PyPI, activate version ``vX.Y.Z`` on `readthedocs
+    <https://app.readthedocs.org/projects/mitsuba/>`__ and rebuild both it and
+    ``latest``. The documentation build installs the wheel of the release to
+    generate the API reference and fails while that wheel is unavailable.
 
 19. Create the release on GitHub from the tag pushed at step 16:
 
