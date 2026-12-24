@@ -111,22 +111,48 @@ public:
         if (m_sensors.empty())
             Throw("BatchSensor: at least one child sensor must be specified!");
 
-        ScalarPoint2u size = m_film->size();
+        m_needs_sample_3 = false;
+        for (auto &sensor : m_sensors)
+            m_needs_sample_3 |= sensor->needs_aperture_sample();
+
+        m_sensors_dr = dr::load<DynamicBuffer<SensorPtr>>(m_sensors.data(),
+                                                          m_sensors.size());
+        update_film();
+    }
+
+    void parameters_changed(const std::vector<std::string> &keys) override {
+        Base::parameters_changed(keys);
+        if (keys.empty() || string::contains(keys, "film"))
+            update_film();
+    }
+
+    void update_film() {
+        ScalarVector2u size = m_film->size();
         uint32_t sub_size = size.x() / (uint32_t) m_sensors.size();
         if (sub_size * (uint32_t) m_sensors.size() != size.x())
             Throw("BatchSensor: the horizontal resolution (currently %u) must "
                   "be divisible by the number of child sensors (%zu)!",
                   size.x(), m_sensors.size());
 
-        m_needs_sample_3 = false;
-        for (size_t i = 0; i < m_sensors.size(); ++i) {
-            m_sensors[i]->film()->set_size(ScalarPoint2u(sub_size, size.y()));
-            m_sensors[i]->parameters_changed();
-            m_needs_sample_3 |= m_sensors[i]->needs_aperture_sample();
+        ScalarPoint2u child_size(sub_size, size.y());
+        for (auto &sensor : m_sensors) {
+            if (dr::any(sensor->film()->size() != child_size) ||
+                dr::any(sensor->film()->crop_size() != child_size)) {
+                sensor->film()->set_size(child_size);
+                sensor->parameters_changed();
+            }
         }
 
-        m_sensors_dr = dr::load<DynamicBuffer<SensorPtr>>(m_sensors.data(),
-                                                          m_sensors.size());
+        // Use the original u * count mapping across the full width. Within
+        // a crop, keep horizontal coordinates in pixels until view selection.
+        auto crop = m_film->crop_size();
+        auto offset = m_film->crop_offset();
+        bool full = crop.x() == size.x();
+        m_view_width = full ? 1u : sub_size;
+        m_scale = Vector2f(full ? (uint32_t) m_sensors.size() : crop.x(),
+                           (ScalarFloat) crop.y() / size.y());
+        m_offset = Vector2f(offset.x(), (ScalarFloat) offset.y() / size.y());
+        dr::make_opaque(m_scale, m_offset, m_view_width);
     }
 
     virtual std::pair<Ray3f, Spectrum>
@@ -135,14 +161,18 @@ public:
                Mask active = true) const override {
         MI_MASKED_FUNCTION(ProfilerPhase::EndpointSampleRay, active);
 
-        Float  idx_f = position_sample.x() * (ScalarFloat) m_sensors.size();
-        UInt32 idx_u = UInt32(idx_f);
-
-        UInt32 index = dr::minimum(idx_u, (uint32_t) (m_sensors.size() - 1));
+        // Adding the offset before rounding could move the sample just
+        // left of a view boundary into the next view.
+        Float x = position_sample.x() * m_scale.x();
+        UInt32 column = UInt32(dr::maximum(dr::floor(x) + m_offset.x(), 0.f));
+        UInt32 index = dr::minimum(column / m_view_width,
+                                   (uint32_t) (m_sensors.size() - 1));
         SensorPtr sensor = dr::gather<SensorPtr>(m_sensors_dr, index, active);
 
-
-        Point2f position_sample_2(idx_f - Float(idx_u), position_sample.y());
+        Float start = Float(index * m_view_width) - m_offset.x();
+        Point2f position_sample_2((x - start) / Float(m_view_width),
+                                  dr::fmadd(position_sample.y(), m_scale.y(),
+                                           m_offset.y()));
 
         auto [ray, spec] =
             sensor->sample_ray(time, wavelength_sample, position_sample_2,
@@ -258,12 +288,10 @@ public:
         if (cb.role != dr::TraverseRole::Freeze)
             return;
 
-        Object::traverse_cb(payload, cb);
-        size_t i = 0;
-        dr::traverse_1(this->traverse_cb_fields_(), [&](auto &x) {
-            dr::traverse_fn(x, payload, cb, this->traverse_cb_names_[i++]);
-        });
-
+        Base::traverse_cb(payload, cb);
+        dr::traverse_fn(m_view_width, payload, cb, "m_view_width");
+        dr::traverse_fn(m_scale, payload, cb, "m_scale");
+        dr::traverse_fn(m_offset, payload, cb, "m_offset");
         dr::traverse_fn(m_sensors_dr, payload, cb, "m_sensors_dr");
         dr::traverse_fn(m_sensors, payload, cb, "m_sensors");
     }
@@ -273,6 +301,8 @@ private:
     std::vector<ref<Shape>> m_shapes;
     std::vector<ref<Base>> m_sensors;
     DynamicBuffer<SensorPtr> m_sensors_dr;
+    UInt32 m_view_width;
+    Vector2f m_scale, m_offset;
     mutable UInt32 m_last_index;
 };
 

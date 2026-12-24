@@ -104,3 +104,73 @@ def test02_sample_ray(variants_vec_spectral, s_open, s_time):
     dr.scatter(direction, mi.Vector3f(directions[0]), mi.UInt32([0, 1]))
     dr.scatter(direction, mi.Vector3f(directions[1]), mi.UInt32([2]))
     assert dr.allclose(ray.d, direction, atol=1e-7)
+
+
+def make_crop_batch(n=2, width=32, **crop):
+    return mi.load_dict({
+        "type": "batch",
+        "film": {"type": "hdrfilm", "width": n * width, "height": 24, **crop},
+        **{f"sensor_{i}": create_perspective([0, i, 0], [0, 0, 1]) for i in range(n)}
+    })
+
+
+def test03_batch_crop(variants_vec_backends_once_rgb):
+    """A crop crossing the boundary at column 32 must preserve the local ray."""
+    full = make_crop_batch()
+    crop = make_crop_batch(crop_offset_x=30, crop_offset_y=6,
+                           crop_width=16, crop_height=12)
+    uv = mi.Point2f([1, 2, 4, 14], [3, 6, 6, 9]) / mi.ScalarVector2f(16, 12)
+    full_uv = mi.Point2f([31, 32, 34, 44], [9, 12, 12, 15]) / mi.ScalarVector2f(64, 24)
+    ref, _ = full.sample_ray(2, 0.5, full_uv, 0)
+    ray, _ = crop.sample_ray(2, 0.5, uv, 0)
+    assert dr.allclose(ray.o, ref.o, atol=1e-6)
+    assert dr.allclose(ray.d, ref.d, atol=1e-6)
+
+
+@pytest.mark.parametrize("n, width", [(2, 41), (3, 720)])
+def test04_batch_boundary(variants_vec_backends_once_rgb, n, width):
+    """The first boundary belongs to the second camera, including after cropping."""
+    import numpy as np
+
+    # With y = 0.5, the ray origin's y coordinate identifies the child.
+    for camera, u in [
+        (make_crop_batch(n, width), 1 / n),
+        (make_crop_batch(n, width, crop_offset_x=8, crop_width=2 * (width - 8)), 0.5),
+        # Adding this offset before selecting the view can erase the left neighbor.
+        (make_crop_batch(n, width, crop_offset_x=width - 1, crop_width=2), 0.5),
+    ]:
+        x = np.float32(u)
+        uv = mi.Point2f([np.nextafter(x, np.float32(0)), x,
+                         np.nextafter(x, np.float32(1))], 0.5)
+        ray, _ = camera.sample_ray(2, 0.5, uv, 0)
+        assert dr.allclose(ray.o.y, [0, 1, 1], atol=1e-6)
+
+    right = make_crop_batch(n, width, crop_offset_x=width, crop_width=width)
+    ray, _ = right.sample_ray(2, 0.5, mi.Point2f(0, 0.5), 0)
+    assert dr.allclose(ray.o.y, 1)
+
+
+@pytest.mark.parametrize("resize", [False, True])
+def test05_batch_freeze(variants_vec_backends_once_rgb, resize):
+    """Replay the same recording when moving a crop or resizing the full film."""
+    uv = mi.Point2f(0.375, 0.5)
+    full = make_crop_batch()
+    camera = full if resize else make_crop_batch(crop_width=32)
+    params = mi.traverse(camera)
+
+    @dr.freeze
+    def origin(sensor, uv):
+        return sensor.sample_ray(2, 0.5, uv, 0)[0].o
+
+    # Scaling both film dimensions preserves the original ray.
+    ref, _ = full.sample_ray(2, 0.5, uv, 0)
+    for i in (0, 1, 0):
+        if resize:
+            params["film.size"] = mi.ScalarVector2u(64, 24) * (i + 1)
+        else:
+            params["film.crop_offset"] = mi.ScalarPoint2u(i * 32, 0)
+            full_uv = mi.Point2f((i + uv.x) / 2, uv.y)
+            ref, _ = full.sample_ray(2, 0.5, full_uv, 0)
+        params.update()
+        assert dr.allclose(origin(camera, uv), ref.o, atol=1e-6)
+    assert origin.n_recordings == 1
