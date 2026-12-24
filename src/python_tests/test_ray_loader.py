@@ -202,6 +202,21 @@ def test_ray_loader_pixel_perm(variants_vec_backends_once_rgb):
     assert len(all_pixels_seen) == 16  # All pixels should be covered once
 
 
+def test_ray_loader_pixel_perm_padding(variants_vec_backends_once_rgb, monkeypatch):
+    """Cover every pixel once before repeating the prefix in the last batch."""
+    loader = mi.ad.loaders.RayDataLoader(
+        make_perspective_sensor(4, 4), make_target(4, 4, 3),
+        pixels_per_batch=6, tile_size=1
+    )
+
+    # Check the indices before a bad permutation can gather invalid pixels.
+    monkeypatch.setattr(loader, '_update_target_image_buffer', lambda: None)
+    loader.shuffle_pixel_index(mi.UInt32(42))
+    order = loader.perm_pixel_index_buffer.numpy().tolist()
+    assert sorted(order[:16]) == list(range(16))
+    assert order[16:] == order[:2]
+
+
 def test_ray_loader_tile_sampling_3x3(variants_vec_backends_once_rgb):
     """Test 3x3 tile sampling."""
     sensor = make_perspective_sensor(8, 6)
