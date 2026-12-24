@@ -507,6 +507,36 @@ def test_ray_loader_render_spp_gt_one(variants_vec_backends_once_rgb):
     assert rendered.shape == (1, 8, 3)
 
 
+def test_ray_loader_freeze_external_views(variants_vec_backends_once_rgb):
+    """Frozen renders should follow batches even when the views live outside the scene."""
+    T = mi.ScalarTransform4f
+    scene = mi.load_dict({
+        'type': 'scene',
+        'integrator': {'type': 'prb', 'max_depth': 2},
+        'left': {'type': 'rectangle', 'to_world': T().translate([-2, 0, 0]).scale(1.5),
+                 'emitter': {'type': 'area', 'radiance': 1.0}},
+        'right': {'type': 'rectangle', 'to_world': T().translate([2, 0, 0]).scale(1.5),
+                  'emitter': {'type': 'area', 'radiance': 3.0}}
+    })
+    sensors = [mi.load_dict({
+        'type': 'orthographic',
+        'to_world': T().look_at(origin=[x, 0, 2], target=[x, 0, 0], up=[0, 1, 0]),
+        'film': {'type': 'hdrfilm', 'width': 4, 'height': 4,
+                 'sample_border': False, 'rfilter': {'type': 'box'}}
+    }) for x in (-2, 2)]
+    targets = [dr.full(mi.TensorXf, v, shape=(4, 4, 3)) for v in (1., 3.)]
+    loader = mi.ad.loaders.RayDataLoader(sensors, targets, pixels_per_batch=8,
+                                         tile_size=2, seed=42)
+
+    @dr.freeze(auto_opaque=False)
+    def render(scene, sensor):
+        return mi.render(scene, sensor=sensor, spp=1)
+
+    for _ in range(loader.iter_shuffle):
+        target, sensor = loader.next()
+        assert dr.allclose(render(scene, sensor), target)
+
+
 def test_ray_loader_with_rendering_optimization(variants_vec_backends_once_rgb):
     """Test RayDataLoader with actual rendering and optimization.
 
