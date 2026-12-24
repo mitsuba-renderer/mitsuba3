@@ -258,6 +258,28 @@ def test03_scene_parameters_keep(variants_all_ad_rgb):
     assert len(params) == 2
 
 
+@pytest.mark.parametrize('remove', ['keep', 'del'])
+@pytest.mark.parametrize('changed', [False, True])
+def test_scene_parameters_remove_after_read(variants_all_ad_rgb, remove, changed):
+    bsdf = mi.load_dict({'type': 'principled'})
+    params = mi.traverse(bsdf)
+    a = params['clearcoat.value']
+    b = params['flatness.value']
+
+    if changed:
+        a += 0.25
+    if remove == 'keep':
+        params.keep(r'^flatness\.value$')
+    else:
+        del params['clearcoat.value']
+
+    # A retained reference may still change after filtering.
+    b += 0.5
+    updates = params.update()
+    assert updates[-1][1] == ({'clearcoat', 'flatness'} if changed else {'flatness'})
+    assert not params.update()
+
+
 def test04_scene_parameters_update(variants_all_ad_rgb):
     bsdf = mi.load_dict({'type': 'principled'})
     params = mi.traverse(bsdf)
