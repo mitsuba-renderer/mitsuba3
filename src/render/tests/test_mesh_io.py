@@ -125,6 +125,28 @@ def test03_ply_stored_attribute(variant_scalar_rgb):
     assert attr.shape == (1, 3)
 
 
+def test03b_ply_signed_face_index(variant_scalar_rgb, tmp_path):
+    """Signed PLY indices above 2^24 must survive conversion to uint32."""
+    # Read the index from the bounds error to avoid allocating 2^24 vertices.
+    path = tmp_path / "index.ply"
+    path.write_text("""ply
+format ascii 1.0
+element vertex 3
+property float x
+property float y
+property float z
+element face 1
+property list uchar int vertex_indices
+end_header
+0 0 0
+1 0 0
+0 1 0
+3 0 1 16777217
+""")
+    with pytest.raises(RuntimeError, match=r"\b16777217\b"):
+        mi.load_dict({"type": "ply", "filename": str(path)})
+
+
 @fresolver_append_path
 @pytest.mark.parametrize('mesh_format', ['obj', 'ply'])
 def test04_flip_tex_coords(variants_all_rgb, mesh_format):
