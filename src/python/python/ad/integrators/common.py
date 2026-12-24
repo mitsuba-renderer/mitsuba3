@@ -391,7 +391,8 @@ class ADIntegrator(mi.CppADIntegrator):
                         alpha: mi.Float,
                         aovs: Sequence[mi.Float],
                         wavelengths: mi.Spectrum,
-                        active: mi.Bool = True):
+                        active: mi.Bool = True,
+                        δvalue: Optional[mi.Spectrum] = None):
         '''
         Helper function to splat values to a imageblock. The ``weight`` is
         ignored when the film omits the weight channel (see
@@ -399,8 +400,24 @@ class ADIntegrator(mi.CppADIntegrator):
         '''
         if mi.is_polarized:
             value = mi.unpolarized_spectrum(value)
-        values = film.prepare_sample(value, wavelengths,
-                                     valid=mi.Mask(alpha > 0))
+            if δvalue is not None:
+                δvalue = mi.unpolarized_spectrum(δvalue)
+
+        valid = mi.Mask(alpha > 0)
+        if δvalue is None:
+            values = film.prepare_sample(value, wavelengths, valid=valid)
+        else:
+            # Differentiate the film conversion at fixed visibility. The hit
+            # mask still gates samples, but contributes no alpha derivative.
+            value = dr.detach(value)
+            with dr.resume_grad(value):
+                dr.enable_grad(value)
+                dr.set_grad(value, δvalue)
+                values = film.prepare_sample(value, wavelengths, valid=valid)
+                # A film channel can also be an input to another channel.
+                flags = dr.ADFlag.ClearEdges | dr.ADFlag.AllowNoGrad
+                values = dr.forward_to(values, flags=flags)
+
         values += list(aovs)
         if film.pixel_weight() == 0:
             values.append(mi.Float(weight))
@@ -605,7 +622,8 @@ class RBIntegrator(ADIntegrator):
             # Accumulate into the image block
             ADIntegrator._splat_to_block(
                 block, film, pos,
-                value=δL * weight,
+                value=L * weight,
+                δvalue=δL * weight,
                 weight=1.0,
                 alpha=dr.select(valid_2, mi.Float(1), mi.Float(0)),
                 aovs=δaovs,
