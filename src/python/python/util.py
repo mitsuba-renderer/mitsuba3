@@ -79,7 +79,19 @@ class SceneParameters(Mapping):
 
     def __delitem__(self, key: str) -> None:
         index = self._index(key)
-        self._table.keep([i for i in range(len(self._table)) if i != index])
+        self._keep([i for i in range(len(self._table)) if i != index])
+
+    def _keep(self, indices):
+        # Check pending in-place edits while removed parameters are still accessible.
+        if self.update_candidates:
+            keys = self.keys()
+            retained = {keys[i] for i in indices}
+            for key in self.update_candidates.keys() - retained:
+                if _jit_id_hash(self.__get_value(key)) != self.update_candidates[key]:
+                    self.set_dirty(key)
+                del self.update_candidates[key]
+
+        self._table.keep(indices)
         self._keys = None
 
     def __len__(self) -> int:
@@ -234,9 +246,8 @@ class SceneParameters(Mapping):
         import re
         regexps = [re.compile(k).match for k in keys]
 
-        self._table.keep([i for i, k in enumerate(self.keys())
-                         if any(r(k) for r in regexps)])
-        self._keys = None
+        self._keep([i for i, k in enumerate(self.keys())
+                    if any(r(k) for r in regexps)])
 
 
 def _jit_id_hash(value: Any) -> int:
