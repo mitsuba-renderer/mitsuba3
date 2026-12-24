@@ -292,9 +292,13 @@ public:
                     !el.struct_.contains("vertex_indices.count"))
                     fail("vertex_index/vertex_indices property not found");
 
+                // Preserve signed 32-bit indices through conversion. All valid
+                // indices are nonnegative and have the same UInt32 bit pattern.
+                sj::Type index_type = el.struct_["i0"].type == sj::Type::Int32
+                                    ? sj::Type::Int32 : struct_type_v<ScalarIndex>;
                 sj::Struct face_struct;
                 for (size_t i = 0; i < 3; ++i)
-                    face_struct.append(tfm::format("i%i", i), struct_type_v<ScalarIndex>);
+                    face_struct.append(tfm::format("i%i", i), index_type);
 
                 // Look for other fields
                 std::unordered_set<std::string> reserved_names = {
