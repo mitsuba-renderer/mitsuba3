@@ -72,3 +72,17 @@ def test04_from_mesh_geometric_topology(variants_all_ad_rgb):
     v = mesh.positions()
     v2 = ls.from_differential(ls.to_differential(v))
     assert dr.allclose(v, v2, atol=1e-5)
+
+
+def test05_repeated_edges_and_isolated_vertex(variants_all_ad_rgb):
+    pytest.importorskip("cholespy")
+    import numpy as np
+
+    # Sorted positions avoid changing the vertex order during deduplication.
+    v = mi.TensorXf(np.array([[0, 0, 0], [0, 1, 0], [1, 0, 0], [2, 0, 0]], dtype='f'))
+    faces = np.array([[0, 1, 2], [2, 1, 0], [0, 0, 1], [2, 2, 2]], dtype=np.uint32)
+    ls = mi.ad.LargeSteps(v, faces, lambda_=2)
+
+    # The first three vertices have degree two. The last is isolated.
+    expected = np.array([[-2, -2, 0], [-2, 5, 0], [5, -2, 0], [2, 0, 0]], dtype='f')
+    assert dr.allclose(ls.to_differential(v), mi.TensorXf(expected))

@@ -10,22 +10,22 @@ def mesh_laplacian(n_verts, faces, lambda_):
     """
     import numpy as np
 
-    # Neighbor indices
-    ii = faces[:, [1, 2, 0]].flatten()
-    jj = faces[:, [2, 0, 1]].flatten()
-    adj = np.unique(np.stack([np.concatenate([ii, jj]), np.concatenate([jj, ii])], axis=0), axis=1)
-    adj_values = np.ones(adj.shape[1], dtype=np.float64) * lambda_
+    # Encode each directed edge as a row-major matrix index. Include all
+    # diagonal entries so that isolated vertices get the identity term too.
+    faces = faces.astype(np.int64, copy=False)
+    i = faces.ravel()
+    j = faces[:, [1, 2, 0]].ravel()
+    diag = np.arange(n_verts, dtype=np.int64) * (n_verts + 1)
+    keys = np.unique(np.concatenate((i * n_verts + j, j * n_verts + i, diag)))
+    rows, cols = np.divmod(keys, n_verts)
 
-    # Diagonal indices, duplicated as many times as the connectivity of each index
-    diag_idx = np.stack((adj[0], adj[0]), axis=0)
+    # Only distinct non-self neighbors contribute to the vertex degree.
+    off_diag = rows != cols
+    degree = np.bincount(rows[off_diag], minlength=n_verts)
+    values = np.full(keys.size, -float(lambda_), dtype=np.float64)
+    values[~off_diag] = 1 + degree * float(lambda_)
 
-    diag = np.stack((np.arange(n_verts), np.arange(n_verts)), axis=0)
-
-    # Build the sparse matrix
-    idx = np.concatenate((adj, diag_idx, diag), axis=1)
-    values = np.concatenate((-adj_values, adj_values, np.ones(n_verts)))
-
-    return idx, values
+    return np.stack((rows, cols)), values
 
 def _cholesky_solve(solver, b):
     """
@@ -152,16 +152,10 @@ class LargeSteps():
         self.inverse = mi.UInt(inverse_v)
         self.n_verts = index_v.shape[0]
 
-        # Solver expects matrices without duplicate entries as input, so we need to sum them manually
         indices, values = mesh_laplacian(self.n_verts, f_unique, lambda_)
-        indices_unique, inverse_idx = np.unique(indices, axis=1, return_inverse=True)
-        inverse_idx = inverse_idx.flatten()
-
-        self.rows = mi.TensorXi(indices_unique[0])
-        self.cols = mi.TensorXi(indices_unique[1])
-        data = dr.zeros(mi.TensorXd, shape=(indices_unique.shape[1],))
-
-        dr.scatter_reduce(dr.ReduceOp.Add, data.array, mi.Float64(values), mi.UInt(inverse_idx))
+        self.rows = mi.TensorXi(indices[0])
+        self.cols = mi.TensorXi(indices[1])
+        data = mi.TensorXd(values)
 
         self.solver = CholeskySolver(self.n_verts, self.rows, self.cols, data, MatrixType.COO)
         self.data = mi.TensorXf(data)
