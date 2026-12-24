@@ -19,7 +19,7 @@ class PathProjectiveIntegrator(PSIntegrator):
        - Specifies the longest path depth in the generated output image (where -1
          corresponds to :math:`\infty`). A value of 1 will only render directly
          visible light sources. 2 will lead to single-bounce (direct-only)
-         illumination, and so on. (Default: -1)
+         illumination, and so on. (Default: 6)
 
      * - rr_depth
        - |int|
