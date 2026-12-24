@@ -528,12 +528,6 @@ private:
     static inline const ScalarColor3f PHEOMELANIN_SIGMA_A = { 0.187f, 0.4f,
                                                               1.05f };
 
-    /// Coefficients for spectral upsampling
-    static inline const ScalarVector3f EUMELANIN_SRGB_COEFFS =
-        SRGBModel<Float, Spectrum>::fetch(EUMELANIN_SIGMA_A);
-    static inline const ScalarVector3f PHEOMELANIN_SRGB_COEFFS =
-        SRGBModel<Float, Spectrum>::fetch(PHEOMELANIN_SIGMA_A);
-
     using AttenuationCoeffs = dr::Array<UnpolarizedSpectrum, P_MAX + 1>;
 
     /// Updates pre-computed internal state
@@ -753,6 +747,13 @@ private:
                 return m_eumelanin * Color3f(eumelanin_sigma_a) +
                        m_pheomelanin * Color3f(pheomelanin_sigma_a);
             } else {
+                // Fetch only for the active variant. Initializing these at plugin
+                // load time would also initialize unavailable JIT backends.
+                static const ScalarVector3f EUMELANIN_SRGB_COEFFS =
+                    SRGBModel<Float, Spectrum>::fetch(EUMELANIN_SIGMA_A);
+                static const ScalarVector3f PHEOMELANIN_SRGB_COEFFS =
+                    SRGBModel<Float, Spectrum>::fetch(PHEOMELANIN_SIGMA_A);
+
                 // TODO: Use a measured spectral response of pigmentation(s)
                 // rather than the RGB upsampling scheme.
                 auto pigmentation_srf = [&](Float concentration,
