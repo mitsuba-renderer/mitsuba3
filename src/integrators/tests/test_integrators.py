@@ -391,3 +391,44 @@ def test11_clamp(variants_vec_backends_once_rgb, integrator):
     assert run(panes, 2, spp=1024, clamp_indirect=1e-3) == ref_2
     assert run(panes, 4, spp=1024, clamp_indirect=1e6) == ref_4
     assert run(panes, 4, spp=1024, clamp_indirect=1e-3) < 0.95 * ref_4
+
+
+@pytest.mark.parametrize('integrator, custom', [
+    ('prb', False), ('prb_basic', False), ('prb_projective', False),
+    ('prb', True)
+])
+def test12_prb_forward_film(variants_all_ad_rgb, integrator, custom):
+    """Differentiating light intensity keeps the hit mask fixed."""
+    film = dict(type='hdrfilm', width=1, height=1, rfilter=dict(type='box'))
+    if custom:
+        class MaskedFilm(mi.Film):
+            def prepare_sample(self, spec, wavelengths, valid=True, active=True):
+                # Two channels share an input, only one is masked.
+                return [dr.select(valid, 2 * spec.x, 0), mi.Float(valid), spec.x]
+
+            def to_string(self):
+                return 'MaskedFilm'
+
+        mi.register_film('masked_film', MaskedFilm)
+        film['type'] = 'masked_film'
+    else:
+        film['pixel_format'] = 'rgba'
+
+    scene = mi.load_dict(dict(
+        type='scene',
+        integrator=dict(type=integrator, max_depth=1),
+        sensor=dict(type='perspective', fov=45, film=film),
+        light=rect_at(1, dict(type='diffuse'), flip=True,
+                      emitter=dict(type='area', radiance=mi.ScalarColor3f(1)))
+    ))
+    params = mi.traverse(scene)
+    scale = mi.Float(1)
+    dr.enable_grad(scale)
+    params['light.emitter.radiance.value'] = mi.Color3f(scale)
+    params.update()
+
+    image = mi.render(scene, params, spp=1)
+    dr.forward(scale)
+    assert dr.allclose(image.array, [2, 1, 1] if custom else [1, 1, 1, 1])
+    expected = [2, 0, 1] if custom else [1, 1, 1, 0]
+    assert dr.allclose(dr.grad(image).array, expected)
