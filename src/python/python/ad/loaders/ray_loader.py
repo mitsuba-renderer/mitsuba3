@@ -33,6 +33,9 @@ class FlatSensor(mi.Sensor):
         pixels_per_batch: int,
     ) -> None:
         """Initialize the flat sensor with multiple sensors."""
+        # Keep the source sensors visible to Dr.Jit traversal during freezing.
+        # The sampling callbacks below only capture them through closures.
+        self.source_sensors = list(sensors)
         self.num_sensors = len(sensors)
         film_size = sensors[0].film().size()
         self.source_film_width = film_size[0]
