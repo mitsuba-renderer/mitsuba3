@@ -420,11 +420,11 @@ class RayDataLoader:
     def shuffle_pixel_index(self, seed: mi.UInt32):
         """Shuffle pixel index buffer using tile-based permutation for GPU coherence."""
         if self.tile_size == 1:
-            # Pixel-based permutation
+            # Only permute real pixels. Padding repeats the start of the permutation.
             self.perm_pixel_index_buffer = mi.permute_kensler(
                 dr.arange(mi.UInt32, self.effective_total_pixels) %
                 self.total_pixels,
-                self.effective_total_pixels,
+                self.total_pixels,
                 seed,
             )
         else:
